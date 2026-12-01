@@ -142,8 +142,6 @@ jobs:
       contents: write
       id-token: write
     env:
-      DOWNLOAD_ROLE_ARN: ${{ vars.DOWNLOAD_ROLE_ARN }}
-      DOWNLOAD_BUCKET: ${{ vars.DOWNLOAD_BUCKET }}
       DOWNLOAD_CF_ID: ${{ vars.DOWNLOAD_CF_ID }}
       VERSION: ${{ needs.version.outputs.version }}
       # Tauri 판은 latest.json 의 버전을 semver 로 읽어 자기 버전과 비교한다. 그래서 태그 모양(2.6.1030.2)이
@@ -206,7 +204,7 @@ jobs:
           path: repo
           sparse-checkout: |
             RELEASE_NOTES.md
-            scripts/publish-downloads.sh
+            scripts/publish-downloads.rb
           sparse-checkout-cone-mode: false
 
       - name: Prepare the GitHub release files
@@ -227,20 +225,22 @@ jobs:
           cp "files/monitor-$VERSION-linux-x86_64.rpm" files/monitor-linux-x86_64.rpm
           ls -la files
 
-      - name: Warn when download publishing is unavailable
-        if: env.DOWNLOAD_ROLE_ARN == '' || env.DOWNLOAD_BUCKET == '' || env.DOWNLOAD_CF_ID == ''
-        run: echo '::warning::다운로드 저장소 변수가 비어 있어 GitHub에만 출시합니다.'
-
       - name: Configure the download publisher
-        if: env.DOWNLOAD_ROLE_ARN != '' && env.DOWNLOAD_BUCKET != '' && env.DOWNLOAD_CF_ID != ''
+        id: download_role
+        continue-on-error: true
         uses: aws-actions/configure-aws-credentials@v6
         with:
-          role-to-assume: ${{ env.DOWNLOAD_ROLE_ARN }}
+          role-to-assume: arn:aws:iam::844295612372:role/github-actions-app-release-monitor
           aws-region: ap-northeast-2
+          retry-max-attempts: 3
+
+      - name: Warn when download publishing is unavailable
+        if: steps.download_role.outcome == 'failure'
+        run: echo '::warning::다운로드 역할을 빌리지 못해 GitHub에만 출시합니다.'
 
       - name: Publish versioned files and update manifests
-        if: env.DOWNLOAD_ROLE_ARN != '' && env.DOWNLOAD_BUCKET != '' && env.DOWNLOAD_CF_ID != ''
-        run: bash repo/scripts/publish-downloads.sh files "$VERSION"
+        if: steps.download_role.outcome == 'success'
+        run: /usr/bin/ruby repo/scripts/publish-downloads.rb monitor "$VERSION" files
 
       - name: Publish the GitHub release
         run: |

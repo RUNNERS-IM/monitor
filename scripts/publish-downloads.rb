@@ -1,0 +1,96 @@
+#!/usr/bin/env ruby
+require 'yaml'
+require 'date'
+require 'time'
+require 'digest'
+require 'open3'
+require 'tmpdir'
+require 'uri'
+
+app, version, source = ARGV
+abort '배포 인수가 잘못되었습니다.' unless %w[monitor split draw remote].include?(app) && version&.match?(/\A[0-9.]+\z/)
+bucket = 'runners-downloads'
+origin = "https://download.runners.im/#{app}"
+manifests = %w[latest-mac.yml latest.yml latest-linux.yml]
+manifests << 'appcast.xml' if app == 'split'
+artifacts = Dir.children(source).select do |name|
+  name.match?(/\A[A-Za-z0-9_.+-]+\z/) && name.match?(/-#{Regexp.escape(version)}[.-]/) &&
+    File.file?(File.join(source, name))
+end.sort
+abort '설치 파일이 없습니다.' if artifacts.empty?
+
+def run(*command)
+  abort "명령 실패: #{command[0]} #{command[1]}" unless system(*command)
+end
+
+def file_path(files, path)
+  abort '목록의 설치 파일 이름이 잘못되었습니다.' unless path.is_a?(String)
+  name = URI::DEFAULT_PARSER.unescape(path)
+  abort "목록에 올릴 파일이 없습니다: #{path}" unless files.include?(name)
+  name
+end
+
+Dir.mktmpdir('runners-downloads-') do |stage|
+  manifests.each do |manifest|
+    input = File.join(source, manifest)
+    output = File.join(stage, manifest)
+    if manifest == 'appcast.xml'
+      zip = file_path(artifacts, "Split-#{version}-mac.zip")
+      xml = File.read(input)
+      replaced = xml.sub(/(<enclosure url=")[^"]+"/, "\\1#{origin}/#{version}/#{zip}\"")
+      abort 'appcast에 서명된 설치 파일 주소가 없습니다.' if xml == replaced || !replaced.include?('sparkle:edSignature=')
+      File.write(output, replaced)
+      next
+    end
+
+    info = YAML.safe_load(File.read(input), permitted_classes: [Time, Date])
+    entries = info.fetch('files')
+    abort "변경 내역 또는 파일 목록이 비어 있습니다: #{manifest}" if info.fetch('releaseNotes').strip.empty? || entries.empty?
+    entries.each do |entry|
+      name = file_path(artifacts, entry.fetch('url'))
+      artifact = File.join(source, name)
+      abort "목록의 크기가 다릅니다: #{name}" unless File.size(artifact) == entry.fetch('size')
+      abort "목록의 해시가 다릅니다: #{name}" unless Digest::SHA512.file(artifact).base64digest == entry.fetch('sha512')
+      entry['url'] = "#{version}/#{name}"
+    end
+    info['path'] = "#{version}/#{file_path(artifacts, info['path'])}" if info['path']
+    info['releaseDate'] = info['releaseDate'].iso8601(3) if info['releaseDate'].is_a?(Time)
+    File.write(output, YAML.dump(info))
+  end
+
+  artifacts.each do |name|
+    artifact = File.join(source, name)
+    key = "#{app}/#{version}/#{name}"
+    checksum = Digest::SHA256.file(artifact).base64digest
+    uploaded = system('aws', 's3api', 'put-object', '--bucket', bucket, '--key', key, '--body', artifact,
+                      '--if-none-match', '*', '--checksum-sha256', checksum,
+                      '--cache-control', 'public, max-age=31536000, immutable', out: File::NULL)
+    next if uploaded
+
+    stored, status = Open3.capture2('aws', 's3api', 'head-object', '--bucket', bucket, '--key', key,
+                                    '--checksum-mode', 'ENABLED', '--query', 'ChecksumSHA256', '--output', 'text')
+    abort "기존 판별 파일의 내용이 다릅니다: #{name}" unless status.success? && stored.strip == checksum
+  end
+
+  downloaded = File.join(stage, 'downloaded')
+  artifacts.each do |name|
+    artifact = File.join(source, name)
+    run('curl', '--fail', '--silent', '--show-error', '--retry', '3', '--output', downloaded,
+        "#{origin}/#{version}/#{name}")
+    abort "공개 주소의 파일이 다릅니다: #{name}" unless File.size(downloaded) == File.size(artifact) &&
+                                                       Digest::SHA512.file(downloaded) == Digest::SHA512.file(artifact)
+  end
+
+  manifests.each do |name|
+    run('aws', 's3', 'cp', File.join(stage, name), "s3://#{bucket}/#{app}/#{name}",
+        '--cache-control', 'no-cache', '--only-show-errors')
+  end
+
+  id = ENV.fetch('DOWNLOAD_CF_ID', '')
+  if id.empty?
+    warn '::warning::CloudFront 배포 번호가 없어 업데이트 목록의 캐시 무효화만 건너뜁니다.'
+  else
+    run('aws', 'cloudfront', 'create-invalidation', '--distribution-id', id,
+        '--paths', *manifests.map { |name| "/#{app}/#{name}" })
+  end
+end
