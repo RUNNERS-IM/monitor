@@ -34,6 +34,8 @@ export declare function barsLabelPng(h0: number, h1: number, h2: number, r: numb
 /** The tray picture as a 36×36 PNG with the three bars at the given heights (grid units from `barHeight`). */
 export declare function barsPng(h0: number, h1: number, h2: number, r: number, g: number, b: number): Buffer
 
+export declare function batteryStatus(): string | null
+
 /** Whether `barsLabelPng` can draw text here (it needs the macOS system font). */
 export declare function canLabel(): boolean
 
