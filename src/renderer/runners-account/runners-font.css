@@ -5,3 +5,12 @@
   font-weight: 45 920;
   font-display: block;
 }
+
+/* 기본 앱 글꼴은 운영체제 글꼴을 쓰고 한글은 각 운영체제의 한글 글꼴로 이어 받는다. */
+:root {
+  --r-ui-font-family:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI Variable', 'Segoe UI', 'Apple SD Gothic Neo',
+    'Malgun Gothic', system-ui, sans-serif;
+  --r-ui-font-size: 13px;
+  --r-ui-font-weight: 430;
+}

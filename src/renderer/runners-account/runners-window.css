@@ -8,7 +8,7 @@
 @import './runners-tokens.css';
 
 :root {
-  --rw-font: 13px;
+  --rw-font: var(--r-ui-font-size);
   --rw-font-small: 11px;
   /* Window edge to the content. */
   --rw-pad: 28px;
@@ -43,11 +43,11 @@
   --rw-on-active: var(--r-on-active);
   /* Only for actions that destroy something. */
   --rw-danger: var(--r-danger-text);
-  --rw-font-family:
-    'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --rw-font-family: var(--r-ui-font-family);
 
   font-family: var(--rw-font-family);
   font-size: var(--rw-font);
+  font-weight: var(--r-ui-font-weight);
   color: var(--rw-text);
   -webkit-font-smoothing: antialiased;
 }
