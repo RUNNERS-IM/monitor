@@ -1,4 +1,4 @@
-// GitHub 출시(RUNNERS-IM/monitor)에서 새 판을 받는다. 동작은 kit 부품이 하고, 여기서는 Electron 을 잇기만 한다.
+// download.runners.im/monitor/에서 새 판을 받는다. 동작은 kit 부품이 하고, 여기서는 Electron 을 잇기만 한다.
 import { app, dialog, powerMonitor } from 'electron'
 import { autoUpdater } from 'electron-updater'
 import { currentLocale, t } from './i18n'

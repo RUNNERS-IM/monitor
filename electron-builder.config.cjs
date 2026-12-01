@@ -8,6 +8,7 @@
 // GitHub release file name is not kept as is. Now the tag and the in-app version are the same (2.6.110502).
 // The native module (native/monitor-native.<os>-<cpu>*.node) must be built for every CPU being packaged first
 // (pnpm native, plus --target x86_64-apple-darwin for Intel Macs).
+const updateUrl = 'https://download.runners.im/monitor/'
 const isRelease = process.env.MONITOR_RELEASE === '1'
 const tag = process.env.MONITOR_TAG || '${version}'
 
@@ -95,5 +96,6 @@ module.exports = {
   deb: { artifactName: `monitor-${tag}-linux-amd64.deb` },
   rpm: { artifactName: `monitor-${tag}-linux-x86_64.rpm` },
   // Read by electron-updater inside the app (app-update.yml). CI uploads the files itself (--publish never).
-  publish: { provider: 'github', owner: 'RUNNERS-IM', repo: 'monitor' }
+  releaseInfo: { releaseNotesFile: 'RELEASE_NOTES.md' },
+  publish: { provider: 'generic', url: updateUrl }
 }

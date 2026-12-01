@@ -3,7 +3,7 @@
   "version": "2.6.1105",
   "private": true,
   "description": "Watch CPU, memory, disk, claude sessions and runners from the menu bar",
-  "homepage": "https://github.com/RUNNERS-IM/monitor",
+  "homepage": "https://runners.im/monitor",
   "license": "UNLICENSED",
   "author": "RUNNERS",
   "main": "./out/main/index.js",

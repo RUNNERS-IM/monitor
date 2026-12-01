@@ -43,7 +43,7 @@ jobs:
   version:
     # 버전 올림 커밋이 다시 이 워크플로를 부르지 않게 막는다
     if: ${{ !contains(github.event.head_commit.message, '[skip ci]') }}
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, studio]
     outputs:
       version: ${{ steps.bump.outputs.version || steps.current.outputs.version }}
       sha: ${{ steps.bump.outputs.sha || github.sha }}
@@ -137,8 +137,14 @@ jobs:
       !cancelled() && needs.version.result == 'success' && needs.build.result == 'success' &&
       (needs.build-mac.result == 'success' || needs.build-mac-studio.result == 'success') &&
       (github.event_name == 'push' || inputs.publish)
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, studio]
+    permissions:
+      contents: write
+      id-token: write
     env:
+      DOWNLOAD_ROLE_ARN: ${{ vars.DOWNLOAD_ROLE_ARN }}
+      DOWNLOAD_BUCKET: ${{ vars.DOWNLOAD_BUCKET }}
+      DOWNLOAD_CF_ID: ${{ vars.DOWNLOAD_CF_ID }}
       VERSION: ${{ needs.version.outputs.version }}
       # Tauri 판은 latest.json 의 버전을 semver 로 읽어 자기 버전과 비교한다. 그래서 태그 모양(2.6.1030.2)이
       # 아니라 앱 안에 넣은 모양을 적는다(2026-11-05 부터는 둘이 같다: 2.6.110502).
@@ -198,10 +204,12 @@ jobs:
         with:
           ref: ${{ needs.version.outputs.sha }}
           path: repo
-          sparse-checkout: RELEASE_NOTES.md
+          sparse-checkout: |
+            RELEASE_NOTES.md
+            scripts/publish-downloads.sh
           sparse-checkout-cone-mode: false
 
-      - name: Publish the GitHub release
+      - name: Prepare the GitHub release files
         run: |
           set -euo pipefail
           {
@@ -218,6 +226,25 @@ jobs:
           cp "files/monitor-$VERSION-linux-amd64.deb" files/monitor-linux-amd64.deb
           cp "files/monitor-$VERSION-linux-x86_64.rpm" files/monitor-linux-x86_64.rpm
           ls -la files
+
+      - name: Warn when download publishing is unavailable
+        if: env.DOWNLOAD_ROLE_ARN == '' || env.DOWNLOAD_BUCKET == '' || env.DOWNLOAD_CF_ID == ''
+        run: echo '::warning::다운로드 저장소 변수가 비어 있어 GitHub에만 출시합니다.'
+
+      - name: Configure the download publisher
+        if: env.DOWNLOAD_ROLE_ARN != '' && env.DOWNLOAD_BUCKET != '' && env.DOWNLOAD_CF_ID != ''
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ env.DOWNLOAD_ROLE_ARN }}
+          aws-region: ap-northeast-2
+
+      - name: Publish versioned files and update manifests
+        if: env.DOWNLOAD_ROLE_ARN != '' && env.DOWNLOAD_BUCKET != '' && env.DOWNLOAD_CF_ID != ''
+        run: bash repo/scripts/publish-downloads.sh files "$VERSION"
+
+      - name: Publish the GitHub release
+        run: |
+          set -euo pipefail
           gh release create "v$VERSION" files/* \
             --repo "$GITHUB_REPOSITORY" \
             --target "${{ needs.version.outputs.sha }}" \
