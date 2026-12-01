@@ -9,6 +9,7 @@ mod cleanup;
 mod demo;
 mod extra;
 mod front;
+mod power;
 mod snapshot;
 
 use std::path::Path;
@@ -260,4 +261,9 @@ pub fn bar_height(fraction: f64) -> f64 {
 #[napi]
 pub fn ease_out(t: f64) -> f64 {
     bars::ease_out(t as f32) as f64
+}
+
+#[napi]
+pub fn battery_status() -> Option<String> {
+    power::battery_status()
 }

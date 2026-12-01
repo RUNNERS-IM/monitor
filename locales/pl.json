@@ -218,5 +218,16 @@
   "account.nicknameLong": "Pseudonim może mieć najwyżej 30 znaków.",
   "account.save": "Zapisz",
   "account.saved": "Zapisano",
-  "account.network": "Nie udało się połączyć z serwerem. Spróbuj za chwilę."
+  "account.network": "Nie udało się połączyć z serwerem. Spróbuj za chwilę.",
+  "history.title": "Ostatnie 24 godziny",
+  "history.empty": "Brak pomiarów",
+  "history.slow": "{{from}}–{{to}} Spowolnienie",
+  "history.topApp": "Duże użycie w tym czasie: {{app}} {{value}}",
+  "panel.network": "Sieć",
+  "panel.networkTotal": "Łączna szybkość tego komputera",
+  "panel.battery": "Bateria",
+  "panel.batteryCharging": "Ładowanie",
+  "panel.batteryNormal": "Stan baterii prawidłowy",
+  "panel.batteryCycles": "Cykle ładowania: {{count}}",
+  "panel.batteryHighUsage": "Aplikacje zużywające dużo energii"
 }

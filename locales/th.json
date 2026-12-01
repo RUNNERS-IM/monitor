@@ -215,5 +215,16 @@
   "account.nicknameLong": "ชื่อเล่นยาวได้ไม่เกิน 30 ตัวอักษร",
   "account.save": "บันทึก",
   "account.saved": "บันทึกแล้ว",
-  "account.network": "ติดต่อเซิร์ฟเวอร์ไม่ได้ ลองอีกครั้งในอีกสักครู่"
+  "account.network": "ติดต่อเซิร์ฟเวอร์ไม่ได้ ลองอีกครั้งในอีกสักครู่",
+  "history.title": "24 ชั่วโมงที่ผ่านมา",
+  "history.empty": "ไม่มีบันทึก",
+  "history.slow": "{{from}}–{{to}} ทำงานช้า",
+  "history.topApp": "แอปที่ใช้ทรัพยากรมากในช่วงนั้น: {{app}} {{value}}",
+  "panel.network": "เครือข่าย",
+  "panel.networkTotal": "ความเร็วรวมของคอมพิวเตอร์เครื่องนี้",
+  "panel.battery": "แบตเตอรี่",
+  "panel.batteryCharging": "กำลังชาร์จ",
+  "panel.batteryNormal": "สภาพแบตเตอรี่ปกติ",
+  "panel.batteryCycles": "รอบการชาร์จ: {{count}}",
+  "panel.batteryHighUsage": "แอปที่ใช้พลังงานมาก"
 }

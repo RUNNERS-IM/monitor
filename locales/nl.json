@@ -218,5 +218,16 @@
   "account.nicknameLong": "Een bijnaam mag maximaal 30 tekens hebben.",
   "account.save": "Bewaar",
   "account.saved": "Bewaard",
-  "account.network": "Kan de server niet bereiken. Probeer het zo opnieuw."
+  "account.network": "Kan de server niet bereiken. Probeer het zo opnieuw.",
+  "history.title": "Afgelopen 24 uur",
+  "history.empty": "Geen metingen",
+  "history.slow": "{{from}}–{{to}} Traag",
+  "history.topApp": "Hoog verbruik op dat moment: {{app}} {{value}}",
+  "panel.network": "Netwerk",
+  "panel.networkTotal": "Totale snelheid van deze computer",
+  "panel.battery": "Batterij",
+  "panel.batteryCharging": "Bezig met opladen",
+  "panel.batteryNormal": "Batterijconditie normaal",
+  "panel.batteryCycles": "Laadcycli: {{count}}",
+  "panel.batteryHighUsage": "Apps met hoog stroomverbruik"
 }

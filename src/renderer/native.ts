@@ -24,6 +24,8 @@ declare global {
 }
 
 const api = () => window.monitor
+export const usageHistory = () =>
+  api().usageHistory(new URLSearchParams(location.search).get('history') === 'empty')
 
 export type {
   AccountState,

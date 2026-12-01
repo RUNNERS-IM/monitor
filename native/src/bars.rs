@@ -84,7 +84,10 @@ pub fn png_with_label(heights: [f32; 3], color: [u8; 3], label: &str) -> Vec<u8>
     let Some(font) = label_font() else {
         return png(heights, color);
     };
-    let font = font.as_scaled(PxScale::from(LABEL_PX));
+    let lines: Vec<&str> = label.lines().collect();
+    let two_lines = lines.len() == 2;
+    let font_size = if two_lines { LABEL_PX * 0.61 } else { LABEL_PX };
+    let font = font.as_scaled(PxScale::from(font_size));
     let digit = ('0'..='9')
         .map(|c| font.h_advance(font.glyph_id(c)))
         .fold(0.0, f32::max);
@@ -95,56 +98,73 @@ pub fn png_with_label(heights: [f32; 3], color: [u8; 3], label: &str) -> Vec<u8>
             font.h_advance(font.glyph_id(c))
         }
     };
-    let start = SIZE as f32 * (FRAME.0 + FRAME.2 + FRAME_STROKE / 2.0) / GRID + LABEL_GAP;
-    let width = (start + label.chars().map(advance).sum::<f32>() + LABEL_TRAIL).ceil() as u32;
+    let start = if two_lines {
+        LABEL_GAP
+    } else {
+        SIZE as f32 * (FRAME.0 + FRAME.2 + FRAME_STROKE / 2.0) / GRID + LABEL_GAP
+    };
+    let max_width = lines
+        .iter()
+        .map(|line| line.chars().map(advance).sum::<f32>())
+        .fold(0.0, f32::max);
+    let width = (start + max_width + LABEL_TRAIL).ceil() as u32;
     let Some(mut pixmap) = Pixmap::new(width, SIZE) else {
         return png(heights, color);
     };
-    pixmap.draw_pixmap(
-        0,
-        0,
-        draw(heights, color).as_ref(),
-        &PixmapPaint::default(),
-        Transform::identity(),
-        None,
-    );
+    if !two_lines {
+        pixmap.draw_pixmap(
+            0,
+            0,
+            draw(heights, color).as_ref(),
+            &PixmapPaint::default(),
+            Transform::identity(),
+            None,
+        );
+    }
 
     // Why: centre the digits' height (not ascent + descent) on the frame, which is how the menu bar's own titles sit.
     let cap = font
         .outline_glyph(font.scaled_glyph('0'))
         .map(|g| g.px_bounds().height())
-        .unwrap_or(LABEL_PX * 0.7);
+        .unwrap_or(font_size * 0.7);
     let baseline = SIZE as f32 * (FRAME.1 + FRAME.3 / 2.0) / GRID + cap / 2.0;
-    let mut x = start;
     let data = pixmap.data_mut();
-    for c in label.chars() {
-        let step = advance(c);
-        let mut glyph = font.scaled_glyph(c);
-        // Why: a narrow digit sits in the middle of its widest-digit cell, like tabular figures.
-        let own = font.h_advance(glyph.id);
-        glyph.position = ab_glyph::point(x + (step - own).max(0.0) / 2.0, baseline);
-        if let Some(outline) = font.outline_glyph(glyph) {
-            let bounds = outline.px_bounds();
-            outline.draw(|gx, gy, coverage| {
-                let (px, py) = (
-                    bounds.min.x as i32 + gx as i32,
-                    bounds.min.y as i32 + gy as i32,
-                );
-                if px < 0 || py < 0 || px >= width as i32 || py >= SIZE as i32 {
-                    return;
-                }
-                let i = ((py as u32 * width + px as u32) * 4) as usize;
-                let alpha = (coverage.clamp(0.0, 1.0) * 255.0).round() as u8;
-                // Premultiplied, as tiny-skia stores it; glyphs never overlap the frame, so a plain max is enough.
-                if alpha > data[i + 3] {
-                    for (k, channel) in color.iter().enumerate() {
-                        data[i + k] = ((*channel as u16 * alpha as u16 + 127) / 255) as u8;
+    for (index, line) in lines.into_iter().enumerate() {
+        let mut x = start;
+        let baseline = if two_lines {
+            baseline + (index as f32 - 0.5) * font_size
+        } else {
+            baseline
+        };
+        for c in line.chars() {
+            let step = advance(c);
+            let mut glyph = font.scaled_glyph(c);
+            // Why: a narrow digit sits in the middle of its widest-digit cell, like tabular figures.
+            let own = font.h_advance(glyph.id);
+            glyph.position = ab_glyph::point(x + (step - own).max(0.0) / 2.0, baseline);
+            if let Some(outline) = font.outline_glyph(glyph) {
+                let bounds = outline.px_bounds();
+                outline.draw(|gx, gy, coverage| {
+                    let (px, py) = (
+                        bounds.min.x as i32 + gx as i32,
+                        bounds.min.y as i32 + gy as i32,
+                    );
+                    if px < 0 || py < 0 || px >= width as i32 || py >= SIZE as i32 {
+                        return;
                     }
-                    data[i + 3] = alpha;
-                }
-            });
+                    let i = ((py as u32 * width + px as u32) * 4) as usize;
+                    let alpha = (coverage.clamp(0.0, 1.0) * 255.0).round() as u8;
+                    // Premultiplied, as tiny-skia stores it; glyphs never overlap the frame, so a plain max is enough.
+                    if alpha > data[i + 3] {
+                        for (k, channel) in color.iter().enumerate() {
+                            data[i + k] = ((*channel as u16 * alpha as u16 + 127) / 255) as u8;
+                        }
+                        data[i + 3] = alpha;
+                    }
+                });
+            }
+            x += step;
         }
-        x += step;
     }
     pixmap.encode_png().unwrap_or_default()
 }

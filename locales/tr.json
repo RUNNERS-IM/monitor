@@ -215,5 +215,16 @@
   "account.nicknameLong": "Takma ad en fazla 30 karakter olabilir.",
   "account.save": "Kaydet",
   "account.saved": "Kaydedildi",
-  "account.network": "Sunucuya ulaşılamadı. Biraz sonra yeniden deneyin."
+  "account.network": "Sunucuya ulaşılamadı. Biraz sonra yeniden deneyin.",
+  "history.title": "Son 24 saat",
+  "history.empty": "Ölçüm yok",
+  "history.slow": "{{from}}–{{to}} Yavaşlama",
+  "history.topApp": "O sırada yüksek kullanım: {{app}} {{value}}",
+  "panel.network": "Ağ",
+  "panel.networkTotal": "Bu bilgisayarın toplam hızı",
+  "panel.battery": "Pil",
+  "panel.batteryCharging": "Şarj oluyor",
+  "panel.batteryNormal": "Pil sağlığı normal",
+  "panel.batteryCycles": "Şarj döngüsü: {{count}}",
+  "panel.batteryHighUsage": "Daha çok güç kullanan uygulamalar"
 }

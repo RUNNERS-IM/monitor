@@ -218,5 +218,16 @@
   "account.nicknameLong": "O apelido pode ter até 30 caracteres.",
   "account.save": "Salvar",
   "account.saved": "Salvo",
-  "account.network": "Não foi possível alcançar o servidor. Tente de novo em instantes."
+  "account.network": "Não foi possível alcançar o servidor. Tente de novo em instantes.",
+  "history.title": "Últimas 24 horas",
+  "history.empty": "Sem registos",
+  "history.slow": "{{from}}–{{to}} Lentidão",
+  "history.topApp": "Utilização elevada na altura: {{app}} {{value}}",
+  "panel.network": "Rede",
+  "panel.networkTotal": "Velocidade total deste computador",
+  "panel.battery": "Bateria",
+  "panel.batteryCharging": "A carregar",
+  "panel.batteryNormal": "Estado da bateria normal",
+  "panel.batteryCycles": "Ciclos de carregamento: {{count}}",
+  "panel.batteryHighUsage": "Apps com maior consumo de energia"
 }

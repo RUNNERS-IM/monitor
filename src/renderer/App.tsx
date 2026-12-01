@@ -3,10 +3,12 @@
 // slow, then the menu commands. It is the one menu people use; the right-click native menu holds the same commands.
 import { useEffect, useRef, useState } from 'react'
 import {
+  BatteryMedium,
   ChevronDown,
   ChevronRight,
   CircleHelp,
   Cpu,
+  Gpu,
   HardDrive,
   MemoryStick,
   Network,
@@ -29,8 +31,9 @@ import './runners-account/runners-account.css'
 import type { AppUse, Cleanup, Pressure, QuitKind, Snapshot, Suggestion } from './types'
 import './runners-account/runners-menu.css'
 import './App.css'
+import { UsageChart } from './UsageChart'
 
-type Section = 'cpu' | 'memory' | 'disk' | 'work' | 'cleanup'
+type Section = 'cpu' | 'memory' | 'disk' | 'work' | 'cleanup' | 'network' | 'battery' | 'gpu'
 
 type Level = 'ok' | 'high' | 'full'
 
@@ -67,6 +70,30 @@ const PRESSURE_LEVEL: Record<Pressure, Level> = { normal: 'ok', warn: 'high', cr
 
 function Icon({ icon: Glyph }: { icon: LucideIcon }) {
   return <Glyph size={ICON_SIZE} strokeWidth={ICON_STROKE} aria-hidden />
+}
+
+function networkSpeed(receive: number, send: number): string {
+  return `↓ ${(receive / 1_000_000).toFixed(1)} · ↑ ${(send / 1_000_000).toFixed(1)} MB/s`
+}
+
+function UsageRing({ label, value, tone }: { label: string; value: number; tone: Level }) {
+  return (
+    <div className={`usage-ring ${tone}`} aria-label={`${label} ${Math.round(value)}%`}>
+      <svg viewBox="0 0 36 36" aria-hidden="true">
+        <circle cx="18" cy="18" r="15" className="usage-ring-track" />
+        <circle
+          cx="18"
+          cy="18"
+          r="15"
+          pathLength="100"
+          strokeDasharray={`${Math.min(100, Math.max(0, value))} 100`}
+          transform="rotate(-90 18 18)"
+        />
+      </svg>
+      <b>{Math.round(value)}%</b>
+      <span>{label}</span>
+    </div>
+  )
 }
 
 /** The last ten minutes as a line, so a short spike and a steady load look different. */
@@ -733,6 +760,11 @@ function App() {
           import.meta.env.VITE_MONITOR_EXPAND) as Section | undefined) ?? null)
       : null
   const [open, setOpen] = useState<Section | null>(debugOpen)
+  const history = usePolling(
+    native.usageHistory,
+    60_000,
+    shown && (open === 'cpu' || open === 'memory')
+  )
   const panelRef = useRef<HTMLElement>(null)
   useFitWindow(panelRef)
   // Why: every open starts folded, so the panel stays short (shared decision 2026-11-02 "[MONITOR] 패널 나누기" 1A);
@@ -816,6 +848,11 @@ function App() {
           ) : undefined
         }
       />
+      <div className="usage-rings">
+        <UsageRing label={t('panel.cpu')} value={snap.cpuPercent} tone={cpuTone} />
+        <UsageRing label={t('panel.memory')} value={memory} tone={memoryTone} />
+        <UsageRing label={t('panel.disk')} value={disk} tone={diskTone} />
+      </div>
       <div className="rm-separator" />
       {snap.suggestions.length > 0 && (
         <section className="suggest" aria-label={t('suggest.title')}>
@@ -841,7 +878,7 @@ function App() {
         open={open === 'cpu'}
         onToggle={() => toggle('cpu')}
       >
-        <Sparkline values={snap.cpuHistory} tone={cpuTone} />
+        <UsageChart samples={history?.samples ?? []} metric="cpu" now={history?.now ?? 0} />
         <div className="rm-note">{t('panel.cpuDetail')}</div>
         <Breakdown {...cpuBreakdown} label={t('panel.cpu')} />
         {snap.slowCpu && <div className="rm-note">{t('slow.cpu')}</div>}
@@ -863,7 +900,7 @@ function App() {
         open={open === 'memory'}
         onToggle={() => toggle('memory')}
       >
-        <Sparkline values={snap.memoryHistory} tone={memoryTone} />
+        <UsageChart samples={history?.samples ?? []} metric="memory" now={history?.now ?? 0} />
         <div className="rm-note">{`\u2066${formatGb(snap.memoryUsed)} / ${formatGb(snap.memoryTotal)}\u2069`}</div>
         <Breakdown {...memoryBreakdown} label={t('panel.memory')} />
         {/* Why: how much macOS had to compress is the clearest sign of how short memory is; it sits inside the apps' sizes. */}
@@ -877,6 +914,66 @@ function App() {
         )}
         {quitNote(memoryBreakdown.parts)}
       </SummaryRow>
+      {snap.networkReceivedRate !== undefined && snap.networkSentRate !== undefined && (
+        <SummaryRow
+          icon={Network}
+          label={t('panel.network')}
+          value={networkSpeed(snap.networkReceivedRate, snap.networkSentRate)}
+          tone="ok"
+          open={open === 'network'}
+          onToggle={() => toggle('network')}
+        >
+          <div className="rm-note">{t('panel.networkTotal')}</div>
+          {snap.hardware?.networkApps?.map(({ name, receive, send }) => (
+            <div key={name} className="rm-note">
+              {name} · {networkSpeed(receive, send)}
+            </div>
+          ))}
+        </SummaryRow>
+      )}
+      {snap.hardware?.battery && (
+        <SummaryRow
+          icon={BatteryMedium}
+          label={t('panel.battery')}
+          value={`${snap.hardware.battery.percent}%`}
+          tone="ok"
+          open={open === 'battery'}
+          onToggle={() => toggle('battery')}
+        >
+          {snap.hardware.battery.minutes !== null && (
+            <div className="rm-note">{formatDuration(snap.hardware.battery.minutes * 60)}</div>
+          )}
+          {snap.hardware.batteryApps?.length ? (
+            <div className="rm-note">
+              {t('panel.batteryHighUsage')} · {snap.hardware.batteryApps.join(', ')}
+            </div>
+          ) : null}
+          {snap.hardware.battery.charging && (
+            <div className="rm-note">{t('panel.batteryCharging')}</div>
+          )}
+          {snap.hardware.battery.normal && (
+            <div className="rm-note">{t('panel.batteryNormal')}</div>
+          )}
+          {snap.hardware.battery.cycles !== null && (
+            <div className="rm-note">
+              {t('panel.batteryCycles', { count: snap.hardware.battery.cycles })}
+            </div>
+          )}
+        </SummaryRow>
+      )}
+      {snap.hardware?.gpu !== undefined && snap.hardware.gpu !== null && (
+        <SummaryRow
+          icon={Gpu}
+          label="GPU"
+          value={`${Math.round(snap.hardware.gpu)}%`}
+          tone={level(snap.hardware.gpu)}
+          gauge={<MiniBar value={snap.hardware.gpu} tone={level(snap.hardware.gpu)} />}
+          open={open === 'gpu'}
+          onToggle={() => toggle('gpu')}
+        >
+          <MiniBar value={snap.hardware.gpu} tone={level(snap.hardware.gpu)} />
+        </SummaryRow>
+      )}
       <SummaryRow
         icon={HardDrive}
         label={t('panel.disk')}

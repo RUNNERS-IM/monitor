@@ -217,5 +217,16 @@
   "account.nicknameLong": "A nickname can be up to 30 characters.",
   "account.save": "Save",
   "account.saved": "Saved",
-  "account.network": "Could not reach the server. Try again in a moment."
+  "account.network": "Could not reach the server. Try again in a moment.",
+  "history.title": "Last 24 hours",
+  "history.empty": "No readings",
+  "history.slow": "{{from}}–{{to}} Slow",
+  "history.topApp": "High usage then: {{app}} {{value}}",
+  "panel.network": "Network",
+  "panel.networkTotal": "Total speed for this computer",
+  "panel.battery": "Battery",
+  "panel.batteryCharging": "Charging",
+  "panel.batteryNormal": "Battery health normal",
+  "panel.batteryCycles": "Charge cycles: {{count}}",
+  "panel.batteryHighUsage": "Apps using more power"
 }

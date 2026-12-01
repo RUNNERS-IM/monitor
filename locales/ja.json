@@ -215,5 +215,16 @@
   "account.nicknameLong": "ニックネームは30文字までです。",
   "account.save": "保存",
   "account.saved": "保存しました",
-  "account.network": "サーバーに接続できませんでした。しばらくしてからもう一度お試しください。"
+  "account.network": "サーバーに接続できませんでした。しばらくしてからもう一度お試しください。",
+  "history.title": "過去24時間",
+  "history.empty": "記録なし",
+  "history.slow": "{{from}}–{{to}} 動作が遅い",
+  "history.topApp": "その時の使用量が多いアプリ：{{app}} {{value}}",
+  "panel.network": "ネットワーク",
+  "panel.networkTotal": "このコンピューターの合計速度",
+  "panel.battery": "バッテリー",
+  "panel.batteryCharging": "充電中",
+  "panel.batteryNormal": "バッテリーの状態は正常",
+  "panel.batteryCycles": "充電サイクル：{{count}}回",
+  "panel.batteryHighUsage": "電力使用量の多いアプリ"
 }

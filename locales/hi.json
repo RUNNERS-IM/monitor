@@ -217,5 +217,16 @@
   "account.nicknameLong": "उपनाम ज़्यादा से ज़्यादा 30 अक्षरों का हो सकता है।",
   "account.save": "सहेजें",
   "account.saved": "सहेजा गया",
-  "account.network": "सर्वर तक नहीं पहुँच सके। थोड़ी देर बाद फिर कोशिश करें।"
+  "account.network": "सर्वर तक नहीं पहुँच सके। थोड़ी देर बाद फिर कोशिश करें।",
+  "history.title": "पिछले 24 घंटे",
+  "history.empty": "कोई रिकॉर्ड नहीं",
+  "history.slow": "{{from}}–{{to}} धीमा",
+  "history.topApp": "उस समय ज़्यादा उपयोग: {{app}} {{value}}",
+  "panel.network": "नेटवर्क",
+  "panel.networkTotal": "इस कंप्यूटर की कुल गति",
+  "panel.battery": "बैटरी",
+  "panel.batteryCharging": "चार्ज हो रही है",
+  "panel.batteryNormal": "बैटरी की स्थिति सामान्य",
+  "panel.batteryCycles": "चार्ज चक्र: {{count}}",
+  "panel.batteryHighUsage": "ज़्यादा बिजली इस्तेमाल करने वाले ऐप"
 }

@@ -1,3 +1,4 @@
+import type { UsageSample } from '../shared/usage-history'
 // What the preload script gives the page as `window.monitor`.
 
 /** What a sign-in call answers: null when it worked, otherwise the sign-in sheet's problem code. */
@@ -123,6 +124,7 @@ export type Peer = {
 export type MonitorApi = {
   /** The newest reading (JSON shape in src/renderer/types.ts), or null before the first one. */
   snapshot: () => Promise<unknown>
+  usageHistory: (empty: boolean) => Promise<{ samples: UsageSample[]; now: number }>
   /** The last cleanup measurement, or null while the first one runs. */
   cleanup: () => Promise<unknown>
   /** The cleanup row was opened: measures again if the numbers are more than half an hour old. */

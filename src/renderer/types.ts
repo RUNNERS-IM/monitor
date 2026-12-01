@@ -1,4 +1,5 @@
 // One reading of this computer, as the native module sends it (native/src/snapshot.rs, camelCase JSON).
+import type { HardwareStatus } from '../shared/hardware-status'
 import type { CleanupKind } from '../preload/api'
 
 export type Pressure = 'normal' | 'warn' | 'critical'
@@ -48,6 +49,9 @@ export type Runner = {
 }
 
 export type Snapshot = {
+  hardware?: HardwareStatus
+  networkReceivedRate?: number
+  networkSentRate?: number
   host: string
   os: string
   cpuPercent: number

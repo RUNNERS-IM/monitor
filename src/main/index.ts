@@ -23,6 +23,9 @@ import { osSuffix } from '../shared/os-words'
 import * as login from './login'
 import { buildMenu, forgetIcons, type Command, type MenuState } from './menu'
 import { native, type Sampler } from './native'
+import { hardwareStatus } from './hardware-status'
+import type { HardwareStatus } from '../shared/hardware-status'
+import { UsageHistory } from './usage-history'
 import { askLoop, askNow, demoPeers, peerList, setFast, topApps, type Usage } from './peers'
 import * as relay from './relay'
 import { tailnet } from './tailnet'
@@ -104,11 +107,16 @@ if (DEV && process.env.MONITOR_LANG) {
 
 type Reason = 'memory' | 'cpu' | 'heat'
 /** What the panel gets: the reading plus what only the app knows. */
-type PanelSnapshot = Snapshot & { suggestions: Suggestion[]; level: Level }
+type PanelSnapshot = Snapshot & {
+  hardware: HardwareStatus
+  suggestions: Suggestion[]
+  level: Level
+}
 
 let tray: Tray | null = null
 let panel: BrowserWindow | null = null
 let sampler: Sampler | null = null
+let history: UsageHistory | null = null
 /** The newest reading. Why: one loop samples for both the tray and the panel, so opening the panel does not take
  *  extra readings that would cut CPU averages short and double the history. */
 let latest: Snapshot | null = null
@@ -415,6 +423,14 @@ function panelSnapshot(): PanelSnapshot | null {
   }
   const snap: PanelSnapshot = {
     ...held(base),
+    hardware: testShots
+      ? {
+          battery: { percent: 74, charging: false, minutes: 216, cycles: 92, normal: true },
+          gpu: 47,
+          batteryApps: ['Browser', 'Video'],
+          networkApps: [{ name: 'Browser', receive: 8_200_000, send: 1_200_000 }]
+        }
+      : hardwareStatus(),
     runners: base.runners.map((r) => ({ ...r })),
     suggestions: suggestions(
       base,
@@ -422,7 +438,8 @@ function panelSnapshot(): PanelSnapshot | null {
       DEMO
     ),
     // Why: an older native module's demo reading keeps the real system name; screenshots show the made-up one.
-    ...(DEMO ? { os: DEMO_OS } : {})
+    ...(DEMO ? { os: DEMO_OS } : {}),
+    ...(testShots ? { networkReceivedRate: 12_600_000, networkSentRate: 4_300_000 } : {})
   }
   for (const [name, until] of paused) {
     const runner = snap.runners.find((r) => r.name === name)
@@ -455,6 +472,7 @@ async function sampleLoop(): Promise<void> {
       }
       notifyIfSlow(snap, slowNow, suggestions(snap, latestCleanup))
       latest = snap
+      void history?.sample(snap, started)
       if (DEMO) {
         const demo = sampler!.demoSnapshot(currentLocale() === 'ko')
         latestDemo = demo
@@ -641,6 +659,7 @@ async function quitApp(name: string): Promise<QuitReport> {
 /** The commands of the phone app and of the account's other computers (runners-app-kit docs/relay.md, "앱별 명령"). */
 const phoneCommands: Record<string, relay.Handler> = {
   'usage.get': async () => phoneState(),
+  'usage.history': async ({ before }) => history?.page(before) ?? { samples: [], nextBefore: null },
   'app.quit': async (args) => quitApp(String(args.name ?? '')),
   'cleanup.empty': async (args) => emptyKind(String(args.kind ?? '')),
   'runner.pause': async (args) => ({ until: await pauseRunner(String(args.name ?? '')) }),
@@ -692,6 +711,29 @@ function openComputers(signIn = false): void {
 }
 
 function registerIpc(): void {
+  ipcMain.handle('monitor:usage-history', (_event, empty?: boolean) => {
+    const now = Date.now()
+    if (testShots && !empty) {
+      const minute = Math.floor(now / 60_000) * 60_000
+      return {
+        now,
+        samples: Array.from({ length: 1430 }, (_, i) => {
+          const at = minute - (1430 - i) * 60_000
+          const slow = i >= 1130 && i < 1210
+          return {
+            at,
+            cpu: slow ? 87 : 30 + 15 * Math.sin(i / 60),
+            memory: slow ? 95 : 55 + 5 * Math.cos(i / 100),
+            slowCpu: slow,
+            slowMemory: slow,
+            topCpu: { name: 'Browser', value: 62 },
+            topMemory: { name: 'Browser', value: 6 * 1024 ** 3 }
+          }
+        }).filter((_, i) => i < 390 || i >= 540)
+      }
+    }
+    return { now, ...(history?.read(now) ?? { samples: [] }) }
+  })
   ipcMain.handle('monitor:snapshot', () => panelSnapshot())
   ipcMain.handle('monitor:cleanup', () =>
     DEMO ? JSON.parse(native.demoCleanup() ?? 'null') : latestCleanup
@@ -939,12 +981,16 @@ async function testScenes(pass: TestShotPass): Promise<void> {
     ['패널', ''],
     ['패널-CPU', 'lucide-cpu'],
     ['패널-메모리', 'lucide-memory-stick'],
-    ['패널-작업', 'lucide-square-terminal']
+    ['패널-작업', 'lucide-square-terminal'],
+    ['패널-네트워크', 'lucide-network'],
+    ['패널-배터리', 'lucide-battery-medium'],
+    ['패널-GPU', 'lucide-gpu'],
+    ['패널-기록-없음', 'lucide-cpu']
   ]) {
     await take(
       'menu',
       screen,
-      () => hiddenPage('panel', '', 1000),
+      () => hiddenPage('panel', screen === '패널-기록-없음' ? 'history=empty' : '', 1000),
       2500,
       async (window) => {
         // Why: 줄은 사람이 누르듯 눌러 연다. 창이 보이지 않아 열 때마다 접는 신호가 오지 않으므로 그대로 열려 있다.
@@ -1091,6 +1137,11 @@ function start(): void {
   registerIpc()
   login.applyDefault()
   sampler = new native.Sampler()
+  if (!DEMO && !testShots) {
+    history = new UsageHistory(join(app.getPath('userData'), 'usage-history.json'), () =>
+      console.warn('24시간 사용 기록 파일을 쓰지 못했습니다')
+    )
+  }
   panel = createPanel()
   panel.on('hide', () => panel?.webContents.send('monitor:hidden'))
   panel.on('blur', () => {

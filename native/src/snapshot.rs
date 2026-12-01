@@ -5,7 +5,8 @@ use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use sysinfo::{
-    Disks, Pid, Process, ProcessRefreshKind, ProcessesToUpdate, RefreshKind, System, UpdateKind,
+    Disks, Networks, Pid, Process, ProcessRefreshKind, ProcessesToUpdate, RefreshKind, System,
+    UpdateKind,
 };
 
 /// About ten minutes of readings at the 3 second interval.
@@ -98,6 +99,8 @@ pub struct Snapshot {
     pub disk_used: u64,
     pub disk_total: u64,
     pub swap_used: u64,
+    pub network_received_rate: f64,
+    pub network_sent_rate: f64,
     /// Memory pressure is at warning or worse.
     pub slow_memory: bool,
     /// CPU has stayed above `SLOW_CPU` for the last minute.
@@ -206,6 +209,9 @@ pub struct Runner {
 pub struct Sampler {
     system: System,
     disks: Disks,
+    networks: Option<Networks>,
+    network_at: Instant,
+    network_totals: HashMap<std::ffi::OsString, (u64, u64)>,
     cpu_history: VecDeque<f32>,
     memory_history: VecDeque<f32>,
     claude_cpu: HashMap<Pid, VecDeque<f32>>,
@@ -221,6 +227,9 @@ impl Sampler {
         Ok(Self {
             system,
             disks: Disks::new_with_refreshed_list()?,
+            networks: Networks::new().ok(),
+            network_at: Instant::now(),
+            network_totals: HashMap::new(),
             cpu_history: VecDeque::with_capacity(HISTORY_LEN),
             memory_history: VecDeque::with_capacity(HISTORY_LEN),
             claude_cpu: HashMap::new(),
@@ -243,6 +252,35 @@ impl Sampler {
                 .with_user(UpdateKind::OnlyIfNotSet),
         );
         self.disks.refresh(true);
+
+        if let Some(networks) = &mut self.networks {
+            networks.refresh(true);
+        }
+        let elapsed = self.network_at.elapsed().as_secs_f64().max(0.001);
+        self.network_at = Instant::now();
+        let mut received = 0u64;
+        let mut sent = 0u64;
+        let mut totals = HashMap::new();
+        for (interface, counters) in self.networks.iter().flat_map(|networks| networks.iter()) {
+            if interface == "lo"
+                || interface == "lo0"
+                || interface
+                    .to_string_lossy()
+                    .to_lowercase()
+                    .contains("loopback")
+            {
+                continue;
+            }
+            let next = (counters.total_received(), counters.total_transmitted());
+            if let Some((before_received, before_sent)) = self.network_totals.get(interface) {
+                received = received.saturating_add(next.0.saturating_sub(*before_received));
+                sent = sent.saturating_add(next.1.saturating_sub(*before_sent));
+            }
+            totals.insert(interface.clone(), next);
+        }
+        self.network_totals = totals;
+        let network_received_rate = received as f64 / elapsed;
+        let network_sent_rate = sent as f64 / elapsed;
 
         let processes = self.system.processes();
         let cores = self.system.cpus().len().max(1) as f32;
@@ -315,6 +353,8 @@ impl Sampler {
             disk_used,
             disk_total,
             swap_used: self.system.used_swap(),
+            network_received_rate,
+            network_sent_rate,
             slow_memory: !matches!(memory_pressure, Pressure::Normal),
             slow_cpu,
             cpu_history: self.cpu_history.iter().copied().collect(),

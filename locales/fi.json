@@ -219,5 +219,16 @@
   "account.nicknameLong": "Lempinimessä voi olla enintään 30 merkkiä.",
   "account.save": "Tallenna",
   "account.saved": "Tallennettu",
-  "account.network": "Palvelimeen ei saatu yhteyttä. Yritä hetken päästä uudelleen."
+  "account.network": "Palvelimeen ei saatu yhteyttä. Yritä hetken päästä uudelleen.",
+  "history.title": "Viimeiset 24 tuntia",
+  "history.empty": "Ei mittaustietoja",
+  "history.slow": "{{from}}–{{to}} Hidas",
+  "history.topApp": "Suuri käyttö silloin: {{app}} {{value}}",
+  "panel.network": "Verkko",
+  "panel.networkTotal": "Tämän tietokoneen kokonaisnopeus",
+  "panel.battery": "Akku",
+  "panel.batteryCharging": "Latautuu",
+  "panel.batteryNormal": "Akun kunto normaali",
+  "panel.batteryCycles": "Latausjaksot: {{count}}",
+  "panel.batteryHighUsage": "Paljon virtaa käyttävät sovellukset"
 }

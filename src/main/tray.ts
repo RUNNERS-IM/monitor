@@ -28,7 +28,7 @@ const labelled = process.platform === 'darwin' && native.canLabel()
 
 let shown: Rgb = [0, 0, 0]
 let timer: NodeJS.Timeout | null = null
-let label = ''
+let label = 'CPU 0%\nMEM 0%'
 let level: Level = 'fine'
 
 function barsImage(heights: Rgb): Electron.NativeImage {
@@ -65,7 +65,7 @@ export function createTray(): Tray {
 export function showReading(tray: Tray, snap: Snapshot, now: Level): void {
   const value = `${Math.round(memoryPercent(snap))}%`
   // Why: the bars picture next to it says what the number is, so the label is only the memory percent.
-  const text = t('tray.title', { value })
+  const text = `CPU ${Math.round(snap.cpuPercent)}%\nMEM ${value}`
   const changed = text !== label || now !== level
   label = text
   level = now

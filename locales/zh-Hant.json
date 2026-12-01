@@ -215,5 +215,16 @@
   "account.nicknameLong": "暱稱最多 30 個字元。",
   "account.save": "儲存",
   "account.saved": "已儲存",
-  "account.network": "無法連線到伺服器，請稍後再試。"
+  "account.network": "無法連線到伺服器，請稍後再試。",
+  "history.title": "過去 24 小時",
+  "history.empty": "沒有記錄",
+  "history.slow": "{{from}}–{{to}} 運作緩慢",
+  "history.topApp": "當時用量較高的應用程式：{{app}} {{value}}",
+  "panel.network": "網路",
+  "panel.networkTotal": "這部電腦的總速率",
+  "panel.battery": "電池",
+  "panel.batteryCharging": "充電中",
+  "panel.batteryNormal": "電池狀況正常",
+  "panel.batteryCycles": "充電循環次數：{{count}}",
+  "panel.batteryHighUsage": "耗電較多的應用程式"
 }

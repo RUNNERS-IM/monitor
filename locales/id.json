@@ -215,5 +215,16 @@
   "account.nicknameLong": "Nama panggilan paling banyak 30 karakter.",
   "account.save": "Simpan",
   "account.saved": "Tersimpan",
-  "account.network": "Tidak dapat menjangkau server. Coba lagi sebentar lagi."
+  "account.network": "Tidak dapat menjangkau server. Coba lagi sebentar lagi.",
+  "history.title": "24 jam terakhir",
+  "history.empty": "Tidak ada catatan",
+  "history.slow": "{{from}}–{{to}} Lambat",
+  "history.topApp": "Penggunaan tinggi saat itu: {{app}} {{value}}",
+  "panel.network": "Jaringan",
+  "panel.networkTotal": "Kecepatan total komputer ini",
+  "panel.battery": "Baterai",
+  "panel.batteryCharging": "Sedang mengisi",
+  "panel.batteryNormal": "Kondisi baterai normal",
+  "panel.batteryCycles": "Siklus pengisian: {{count}}",
+  "panel.batteryHighUsage": "Aplikasi yang memakai lebih banyak daya"
 }

@@ -219,5 +219,16 @@
   "account.nicknameLong": "Ein Spitzname darf höchstens 30 Zeichen haben.",
   "account.save": "Sichern",
   "account.saved": "Gesichert",
-  "account.network": "Der Server ist nicht erreichbar. Versuche es gleich noch einmal."
+  "account.network": "Der Server ist nicht erreichbar. Versuche es gleich noch einmal.",
+  "history.title": "Letzte 24 Stunden",
+  "history.empty": "Keine Messwerte",
+  "history.slow": "{{from}}–{{to}} Langsam",
+  "history.topApp": "Damals hohe Nutzung: {{app}} {{value}}",
+  "panel.network": "Netzwerk",
+  "panel.networkTotal": "Gesamtrate dieses Computers",
+  "panel.battery": "Akku",
+  "panel.batteryCharging": "Wird geladen",
+  "panel.batteryNormal": "Akkuzustand normal",
+  "panel.batteryCycles": "Ladezyklen: {{count}}",
+  "panel.batteryHighUsage": "Apps mit hohem Energieverbrauch"
 }

@@ -215,5 +215,16 @@
   "account.nicknameLong": "昵称最多 30 个字符。",
   "account.save": "保存",
   "account.saved": "已保存",
-  "account.network": "无法连接服务器，请稍后再试。"
+  "account.network": "无法连接服务器，请稍后再试。",
+  "history.title": "过去 24 小时",
+  "history.empty": "没有记录",
+  "history.slow": "{{from}}–{{to}} 运行缓慢",
+  "history.topApp": "当时用量较高的应用：{{app}} {{value}}",
+  "panel.network": "网络",
+  "panel.networkTotal": "此电脑的总速率",
+  "panel.battery": "电池",
+  "panel.batteryCharging": "正在充电",
+  "panel.batteryNormal": "电池状况正常",
+  "panel.batteryCycles": "充电循环次数：{{count}}",
+  "panel.batteryHighUsage": "耗电较多的应用"
 }

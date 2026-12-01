@@ -219,5 +219,16 @@
   "account.nicknameLong": "Un pseudo peut contenir 30 caractères au maximum.",
   "account.save": "Enregistrer",
   "account.saved": "Enregistré",
-  "account.network": "Impossible de joindre le serveur. Réessayez dans un instant."
+  "account.network": "Impossible de joindre le serveur. Réessayez dans un instant.",
+  "history.title": "Dernières 24 heures",
+  "history.empty": "Aucun relevé",
+  "history.slow": "{{from}}–{{to}} Ralentissement",
+  "history.topApp": "Utilisation élevée à ce moment : {{app}} {{value}}",
+  "panel.network": "Réseau",
+  "panel.networkTotal": "Débit total de cet ordinateur",
+  "panel.battery": "Batterie",
+  "panel.batteryCharging": "En charge",
+  "panel.batteryNormal": "État de la batterie normal",
+  "panel.batteryCycles": "Cycles de charge : {{count}}",
+  "panel.batteryHighUsage": "Apps énergivores"
 }

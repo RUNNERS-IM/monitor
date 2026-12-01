@@ -215,5 +215,16 @@
   "account.nicknameLong": "Никнейм может быть не длиннее 30 символов.",
   "account.save": "Сохранить",
   "account.saved": "Сохранено",
-  "account.network": "Не удалось связаться с сервером. Попробуйте чуть позже."
+  "account.network": "Не удалось связаться с сервером. Попробуйте чуть позже.",
+  "history.title": "Последние 24 часа",
+  "history.empty": "Нет данных",
+  "history.slow": "{{from}}–{{to}} Замедление",
+  "history.topApp": "Высокая нагрузка в тот момент: {{app}} {{value}}",
+  "panel.network": "Сеть",
+  "panel.networkTotal": "Общая скорость этого компьютера",
+  "panel.battery": "Батарея",
+  "panel.batteryCharging": "Заряжается",
+  "panel.batteryNormal": "Состояние батареи нормальное",
+  "panel.batteryCycles": "Циклы зарядки: {{count}}",
+  "panel.batteryHighUsage": "Приложения с высоким расходом энергии"
 }

@@ -4,6 +4,7 @@ import type { AccountState, MonitorApi, SettingsTab, UpdateOffer } from './api'
 
 const api: MonitorApi = {
   snapshot: () => ipcRenderer.invoke('monitor:snapshot'),
+  usageHistory: (empty) => ipcRenderer.invoke('monitor:usage-history', empty),
   cleanup: () => ipcRenderer.invoke('monitor:cleanup'),
   cleanupOpened: () => ipcRenderer.invoke('monitor:cleanupOpened'),
   quitApp: (name) => ipcRenderer.invoke('monitor:quitApp', name),

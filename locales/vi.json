@@ -215,5 +215,16 @@
   "account.nicknameLong": "Biệt danh tối đa 30 ký tự.",
   "account.save": "Lưu",
   "account.saved": "Đã lưu",
-  "account.network": "Không kết nối được máy chủ. Hãy thử lại sau giây lát."
+  "account.network": "Không kết nối được máy chủ. Hãy thử lại sau giây lát.",
+  "history.title": "24 giờ qua",
+  "history.empty": "Không có dữ liệu",
+  "history.slow": "{{from}}–{{to}} Chậm",
+  "history.topApp": "Mức sử dụng cao lúc đó: {{app}} {{value}}",
+  "panel.network": "Mạng",
+  "panel.networkTotal": "Tốc độ tổng của máy tính này",
+  "panel.battery": "Pin",
+  "panel.batteryCharging": "Đang sạc",
+  "panel.batteryNormal": "Tình trạng pin bình thường",
+  "panel.batteryCycles": "Chu kỳ sạc: {{count}}",
+  "panel.batteryHighUsage": "Ứng dụng dùng nhiều điện"
 }

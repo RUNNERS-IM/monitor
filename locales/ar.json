@@ -223,5 +223,16 @@
   "account.nicknameLong": "يمكن أن يصل الاسم المستعار إلى 30 حرفًا.",
   "account.save": "حفظ",
   "account.saved": "تم الحفظ",
-  "account.network": "تعذّر الوصول إلى الخادم. حاول مرة أخرى بعد قليل."
+  "account.network": "تعذّر الوصول إلى الخادم. حاول مرة أخرى بعد قليل.",
+  "history.title": "آخر 24 ساعة",
+  "history.empty": "لا توجد قراءات",
+  "history.slow": "{{from}}–{{to}} بطيء",
+  "history.topApp": "استخدام مرتفع حينها: {{app}} {{value}}",
+  "panel.network": "الشبكة",
+  "panel.networkTotal": "السرعة الإجمالية لهذا الكمبيوتر",
+  "panel.battery": "البطارية",
+  "panel.batteryCharging": "جارٍ الشحن",
+  "panel.batteryNormal": "حالة البطارية طبيعية",
+  "panel.batteryCycles": "دورات الشحن: {{count}}",
+  "panel.batteryHighUsage": "التطبيقات الأعلى استهلاكًا للطاقة"
 }

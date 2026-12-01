@@ -219,5 +219,16 @@
   "account.nicknameLong": "Il nickname può avere al massimo 30 caratteri.",
   "account.save": "Salva",
   "account.saved": "Salvato",
-  "account.network": "Impossibile raggiungere il server. Riprova tra poco."
+  "account.network": "Impossibile raggiungere il server. Riprova tra poco.",
+  "history.title": "Ultime 24 ore",
+  "history.empty": "Nessuna misurazione",
+  "history.slow": "{{from}}–{{to}} Rallentamento",
+  "history.topApp": "Utilizzo elevato: {{app}} {{value}}",
+  "panel.network": "Rete",
+  "panel.networkTotal": "Velocità totale di questo computer",
+  "panel.battery": "Batteria",
+  "panel.batteryCharging": "In carica",
+  "panel.batteryNormal": "Stato della batteria normale",
+  "panel.batteryCycles": "Cicli di ricarica: {{count}}",
+  "panel.batteryHighUsage": "App con consumo energetico maggiore"
 }
