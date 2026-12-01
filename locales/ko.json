@@ -97,7 +97,7 @@
   "update.installing": "설치 중…",
   "update.install": "지금 설치",
   "update.later": "나중에",
-  "update.done": "{{version}} 로 업데이트했습니다",
+  "update.done": "{{version}}로 업데이트했습니다",
   "update.showNotes": "바뀐 점 보기",
   "update.ok": "확인",
   "disk.cache": "캐시",
