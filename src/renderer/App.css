@@ -195,7 +195,7 @@ body,
 }
 
 .row-state.busy {
-  color: var(--rm-high);
+  color: var(--rm-high-text);
   font-weight: 600;
 }
 
@@ -314,7 +314,7 @@ body,
 .suggest-title {
   margin: 0 14px 4px;
   font-weight: 600;
-  color: var(--rm-high);
+  color: var(--rm-high-text);
 }
 
 .suggest-line {
