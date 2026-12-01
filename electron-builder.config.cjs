@@ -80,6 +80,7 @@ module.exports = {
   dmg: { artifactName: `Monitor-${tag}-mac-\${arch}.\${ext}` },
   forceCodeSigning: isRelease,
   win: {
+    // 회사 서명이 연결된 판부터 게시자 이름으로 자동 업데이트 서명을 확인한다.
     icon: 'build/icon.ico',
     target: [{ target: 'nsis', arch: ['x64'] }],
     artifactName: `monitor-${tag}-windows-x64-setup.\${ext}`

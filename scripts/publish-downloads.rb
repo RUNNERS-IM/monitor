@@ -19,6 +19,43 @@ artifacts = Dir.children(source).select do |name|
 end.sort
 abort '설치 파일이 없습니다.' if artifacts.empty?
 
+aliases = case app
+          when 'split'
+            {
+              'split-macos.dmg' => "Split-#{version}.dmg",
+              'split-windows-x64-setup.exe' => "Split-#{version}-windows-x64-setup.exe",
+              'split-linux-x86_64.AppImage' => "Split-#{version}-linux-x86_64.AppImage",
+              'split-linux-amd64.deb' => "Split-#{version}-linux-amd64.deb"
+            }
+          when 'draw'
+            {
+              'draw-macos-arm64.dmg' => "Draw-#{version}-mac-arm64.dmg",
+              'draw-macos-x64.dmg' => "Draw-#{version}-mac-x64.dmg",
+              'draw-windows-x64-setup.exe' => "draw-#{version}-windows-x64-setup.exe",
+              'draw-linux-x86_64.AppImage' => "draw-#{version}-linux-x86_64.AppImage",
+              'draw-linux-amd64.deb' => "draw-#{version}-linux-amd64.deb"
+            }
+          when 'monitor'
+            {
+              'monitor-macos-arm64.dmg' => "Monitor-#{version}-mac-arm64.dmg",
+              'monitor-macos-x64.dmg' => "Monitor-#{version}-mac-x64.dmg",
+              'monitor-windows-x64-setup.exe' => "monitor-#{version}-windows-x64-setup.exe",
+              'monitor-linux-x86_64.AppImage' => "monitor-#{version}-linux-x86_64.AppImage",
+              'monitor-linux-amd64.deb' => "monitor-#{version}-linux-amd64.deb",
+              'monitor-linux-x86_64.rpm' => "monitor-#{version}-linux-x86_64.rpm"
+            }
+          when 'remote'
+            {
+              'remotrol-macos-arm64.dmg' => "Remotrol-#{version}-mac-arm64.dmg",
+              'remotrol-macos-x64.dmg' => "Remotrol-#{version}-mac-x64.dmg",
+              'remotrol-windows-x64-setup.exe' => "remotrol-#{version}-windows-x64-setup.exe",
+              'remotrol-linux-x86_64.AppImage' => "remotrol-#{version}-linux-x86_64.AppImage",
+              'remotrol-linux-amd64.deb' => "remotrol-#{version}-linux-amd64.deb"
+            }
+          else
+            {}
+          end
+
 def run(*command)
   abort "명령 실패: #{command[0]} #{command[1]}" unless system(*command)
 end
@@ -28,6 +65,15 @@ def file_path(files, path)
   name = URI::DEFAULT_PARSER.unescape(path)
   abort "목록에 올릴 파일이 없습니다: #{path}" unless files.include?(name)
   name
+end
+
+aliases.each do |name, versioned|
+  original = File.join(source, file_path(artifacts, versioned))
+  fixed = File.join(source, name)
+  unless File.file?(fixed) && File.size(fixed) == File.size(original) &&
+         Digest::SHA512.file(fixed) == Digest::SHA512.file(original)
+    abort "고정 이름의 파일이 판별 파일과 다릅니다: #{name}"
+  end
 end
 
 Dir.mktmpdir('runners-downloads-') do |stage|
@@ -81,6 +127,11 @@ Dir.mktmpdir('runners-downloads-') do |stage|
                                                        Digest::SHA512.file(downloaded) == Digest::SHA512.file(artifact)
   end
 
+  aliases.each_key do |name|
+    run('aws', 's3', 'cp', File.join(source, name), "s3://#{bucket}/#{app}/#{name}",
+        '--cache-control', 'no-cache', '--only-show-errors')
+  end
+
   manifests.each do |name|
     run('aws', 's3', 'cp', File.join(stage, name), "s3://#{bucket}/#{app}/#{name}",
         '--cache-control', 'no-cache', '--only-show-errors')
@@ -88,9 +139,9 @@ Dir.mktmpdir('runners-downloads-') do |stage|
 
   id = ENV.fetch('DOWNLOAD_CF_ID', '')
   if id.empty?
-    warn '::warning::CloudFront 배포 번호가 없어 업데이트 목록의 캐시 무효화만 건너뜁니다.'
+    warn '::warning::CloudFront 배포 번호가 없어 업데이트 목록과 고정 이름의 캐시 무효화만 건너뜁니다.'
   else
     run('aws', 'cloudfront', 'create-invalidation', '--distribution-id', id,
-        '--paths', *manifests.map { |name| "/#{app}/#{name}" })
+        '--paths', *(manifests + aliases.keys).map { |name| "/#{app}/#{name}" })
   end
 end
