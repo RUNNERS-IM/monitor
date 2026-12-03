@@ -133,17 +133,23 @@ export async function captureShotVideo(
       [files.mp4, ['-c:v', 'libx264', '-preset', 'fast', '-movflags', '+faststart']]
     ] as const) {
       const output = join(temporary, filename)
-      await run([
-        ...input,
-        ...codec,
-        '-b:v',
-        `${bitrate}k`,
-        '-maxrate',
-        `${bitrate}k`,
-        '-bufsize',
-        `${bitrate}k`,
-        output
-      ])
+      const encodeVideo = (rate: number) =>
+        run([
+          ...input,
+          ...codec,
+          '-b:v',
+          `${rate}k`,
+          '-maxrate',
+          `${rate}k`,
+          '-bufsize',
+          `${rate}k`,
+          output
+        ])
+      await encodeVideo(bitrate)
+      const bytes = (await stat(output)).size
+      if (bytes > maxBytes) {
+        await encodeVideo(Math.max(200, Math.floor((bitrate * maxBytes * 0.8) / bytes)))
+      }
       if ((await stat(output)).size > maxBytes) {
         throw new Error('영상 파일이 1MB를 넘었습니다')
       }
