@@ -14,7 +14,8 @@ import {
   shell,
   type Tray
 } from 'electron'
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import * as account from './account'
 import { currentLocale, setLocale, t } from './i18n'
@@ -41,6 +42,9 @@ import { createTray, showReading, type Level } from './tray'
 import type { AccountState, Emptied, QuitReport, SettingsTab } from '../preload/api'
 import { diskPercent, type Snapshot } from './types'
 import { checkNow, startUpdates } from './updates'
+import { quitForMonitorShot } from './test-shot-quit'
+import { monitorTestVideos } from './test-shot-videos'
+import { monitorShotSnapshot } from './test-shot-snapshot'
 import {
   answerUpdate,
   askUpdate,
@@ -94,7 +98,13 @@ const WORDS_PLATFORM = (DEV && process.env.MONITOR_TEST_PLATFORM) || process.pla
 const DEMO_VERSION = '2.6.110201'
 // Why: a debug run keeps its own data folder, so it runs next to the installed Monitor (which holds the
 // single-instance lock on the shared folder) and never signs it in or out.
-if (DEV) {
+if (testShots) {
+  const data = mkdtempSync(join(tmpdir(), 'monitor-test-shots-'))
+  app.setPath('userData', data)
+  app.on('quit', () => {
+    rmSync(data, { recursive: true, force: true })
+  })
+} else if (DEV) {
   app.setPath('userData', `${app.getPath('userData')}-dev`)
 }
 // Why: the windows read their language from navigator.language, which follows Chromium's --lang switch.
@@ -344,7 +354,7 @@ function togglePanel(): void {
 function menuState(): MenuState {
   const settings = readSettings()
   return {
-    openAtLogin: login.isOn(),
+    openAtLogin: !testShots && login.isOn(),
     autoUpdate: settings.autoUpdate,
     trayIcon: settings.showTrayIcon !== false,
     canHideIcon: process.platform === 'darwin'
@@ -357,6 +367,9 @@ function openSettings(tab?: SettingsTab): void {
 }
 
 function run(command: Command): void {
+  if (testShots && command !== 'autoUpdate' && command !== 'trayIcon') {
+    return
+  }
   switch (command) {
     case 'usage':
       togglePanel()
@@ -635,7 +648,12 @@ function phoneState(from: Snapshot | null = latest, cleanup = latestCleanup): un
 
 /** Quits the app named `name` in the last reading and says whether it ended within a few seconds. */
 async function quitApp(name: string): Promise<QuitReport> {
-  return JSON.parse(await sampler!.quitApp(name)) as QuitReport
+  return quitForMonitorShot(
+    name,
+    latestDemo,
+    Boolean(testShots),
+    async () => JSON.parse(await sampler!.quitApp(name)) as QuitReport
+  )
 }
 
 /** The commands of the phone app and of the account's other computers (runners-app-kit docs/relay.md, "앱별 명령"). */
@@ -661,6 +679,9 @@ function accountState(status: AccountState['status']): AccountState {
   // Why: 스토어 사진처럼 로그인한 모습이 필요한 시험 촬영은 진짜 계정 없이 예시 주소로 로그인된 것처럼 그린다.
   if (testShots?.account === 'signed-in') {
     return { email: 'name@example.com', nickname: 'name', custom: false, status: 'connected' }
+  }
+  if (testShots) {
+    return { email: null, nickname: null, custom: false, status: 'signedOut' }
   }
   return {
     email: account.current(),
@@ -710,13 +731,15 @@ function registerIpc(): void {
     return quitApp(String(name))
   })
   ipcMain.handle('monitor:emptyCleanup', (_event, kind: string) => {
-    return emptyCleanup(String(kind))
+    return testShots ? null : emptyCleanup(String(kind))
   })
   ipcMain.handle('monitor:pauseRunner', async (_event, name: string) => {
-    await pauseRunner(String(name))
+    if (!testShots) {
+      await pauseRunner(String(name))
+    }
   })
   ipcMain.handle('monitor:resumeRunner', (_event, name: string) => {
-    return resumeRunner(String(name))
+    return testShots ? false : resumeRunner(String(name))
   })
   // Why: demo names follow the page's language (`?lang=` in screenshot runs), not the app's. Signed out, the demo
   // shows no other computers either, as a real signed-out Monitor does (peerList is empty then).
@@ -735,11 +758,13 @@ function registerIpc(): void {
       if (!COMPUTER_COMMANDS.has(command)) {
         throw new Error('unknown command')
       }
-      // Safety: screenshot runs act only on test computers (`fake-…`), never on this one or a real one.
-      if (testShots && !String(deviceId).startsWith('fake-')) {
-        throw new Error('test shot runs act only on test computers')
-      }
       const given = (args ?? {}) as Record<string, unknown>
+      if (testShots) {
+        if (deviceId === null && command === 'app.quit') {
+          return quitApp(String(given.name ?? ''))
+        }
+        throw new Error('시험 촬영에서는 실제 컴퓨터에 명령을 보내지 않습니다')
+      }
       const result =
         deviceId === null
           ? await phoneCommands[command](given)
@@ -773,13 +798,18 @@ function registerIpc(): void {
   })
   ipcMain.handle('monitor:openExternal', (_event, url: string) => {
     // Why: only https links are opened, so a page can never launch anything else.
-    if (String(url).startsWith('https://')) {
+    if (!testShots && String(url).startsWith('https://')) {
       void shell.openExternal(String(url))
     }
   })
   ipcMain.on('monitor:fitHeight', (event, height: number) => {
     const window = BrowserWindow.fromWebContents(event.sender)
-    if (!window || !Number.isFinite(height) || height <= 0) {
+    if (
+      !window ||
+      !Number.isFinite(height) ||
+      height <= 0 ||
+      new URL(event.sender.getURL()).searchParams.has('video-shot')
+    ) {
       return
     }
     const [width] = window.getContentSize()
@@ -794,6 +824,9 @@ function registerIpc(): void {
   ipcMain.handle('monitor:account', () => accountState(relay.currentStatus()))
   // Why: IPC 로 던진 오류는 메시지 앞에 꼬리가 붙어, 로그인 창이 읽는 코드만 답으로 돌려준다.
   const signInProblem = async (work: () => Promise<unknown>) => {
+    if (testShots) {
+      return 'network'
+    }
     try {
       await work()
       return null
@@ -829,9 +862,14 @@ function registerIpc(): void {
     signInWanted = false
     return wanted
   })
-  ipcMain.handle('monitor:signOut', () => account.signOut())
+  ipcMain.handle('monitor:signOut', () => {
+    if (!testShots) account.signOut()
+  })
   // 비우고 저장하면 이메일 @ 앞부분으로 돌아간다. 30자를 넘으면 "format", 서버에 닿지 못하면 "network".
   ipcMain.handle('monitor:setNickname', async (_event, name: unknown) => {
+    if (testShots) {
+      return 'network'
+    }
     try {
       await account.setNickname(String(name ?? ''))
       return null
@@ -1089,6 +1127,32 @@ function start(): void {
   )
   session.defaultSession.setPermissionCheckHandler(() => false)
   registerIpc()
+  if (testShots) {
+    const demo = () => {
+      latestDemo = withDemoNames(monitorShotSnapshot())
+    }
+    demo()
+    void runTestShots({
+      config: testShots,
+      app,
+      nativeTheme,
+      setLanguage(lang) {
+        setLocale(lang)
+        setPageLang(lang)
+        demo()
+      },
+      async scenes(pass) {
+        demo()
+        if (pass.wants('video')) {
+          await monitorTestVideos(pass, demo)
+        }
+        if (testShots.scopes.some((scope) => scope !== 'video')) {
+          await testScenes(pass)
+        }
+      }
+    })
+    return
+  }
   login.applyDefault()
   sampler = new native.Sampler()
   panel = createPanel()
@@ -1131,37 +1195,24 @@ function start(): void {
   if (DEV) {
     debugHooks()
   }
-  if (testShots) {
-    // Why: 첫 측정 · 데모 숫자가 나온 뒤에 찍는다. 그 전에는 패널이 빈 칸이다.
-    setTimeout(
-      () =>
-        void runTestShots({
-          config: testShots,
-          app,
-          nativeTheme,
-          async setLanguage(lang) {
-            setLocale(lang)
-            setPageLang(lang)
-            // Why: 데모 숫자의 이름(앱 · 폴더)은 다음 측정부터 새 언어로 나온다.
-            await sleep(REFRESH_MS + 500)
-          },
-          scenes: testScenes
-        }),
-      8000
-    )
-  }
 }
 
 // Why: a second copy would add a second tray icon; opening it again shows the panel of the running one instead.
 if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
-  app.on('second-instance', openedAgain)
+  if (!testShots) {
+    app.on('second-instance', openedAgain)
+  }
   // Why: macOS sends this, not second-instance, when Monitor is opened again from Finder or Spotlight.
-  app.on('activate', openedAgain)
+  if (!testShots) {
+    app.on('activate', openedAgain)
+  }
   // Why: closing Settings must not quit a tray app.
   app.on('window-all-closed', () => undefined)
   // Why: quitting waits for the folder scan's thread, which held the quit for minutes in the middle of a big folder.
-  app.on('will-quit', () => native.cleanupStop())
+  if (!testShots) {
+    app.on('will-quit', () => native.cleanupStop())
+  }
   void app.whenReady().then(start)
 }
