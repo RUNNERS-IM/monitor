@@ -160,11 +160,12 @@ const SETTINGS_HEIGHT = 720
 export function hiddenPage(
   page: 'panel' | 'computers' | 'settings',
   query: string,
-  height?: number
+  height?: number,
+  width?: number
 ): BrowserWindow {
   const store = page === 'panel' ? null : STORE_SIZE
   const window = new BrowserWindow({
-    width: store?.width ?? (page === 'panel' ? PANEL_WIDTH : SETTINGS_WIDTH),
+    width: width ?? store?.width ?? (page === 'panel' ? PANEL_WIDTH : SETTINGS_WIDTH),
     // Why: taller than the real window, so no language's last box is cut; the picture is trimmed afterwards.
     height: store?.height ?? height ?? (page === 'panel' ? 360 : SETTINGS_HEIGHT + 400),
     useContentSize: true,
@@ -177,6 +178,11 @@ export function hiddenPage(
   const url = process.env.ELECTRON_RENDERER_URL
   if (url) {
     void window.loadURL(`${url}?${devQuery(query)}#${page}`)
+  } else {
+    void window.loadFile(join(__dirname, '../renderer/index.html'), {
+      hash: page,
+      search: devQuery(query)
+    })
   }
   return window
 }
