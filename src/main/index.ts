@@ -319,8 +319,10 @@ function showAccountMenu(open: boolean) {
     return null
   }
   accountMenuOpen = open
-  if (TRANSLUCENT) {
+  if (TRANSLUCENT && process.platform === 'darwin') {
     panel.setVibrancy(open ? null : 'menu')
+  } else if (TRANSLUCENT && process.platform === 'win32') {
+    panel.setBackgroundMaterial(open ? 'none' : 'acrylic')
   }
   panel.setHasShadow(!open)
   return placeUnderTray(panel, tray, open)
