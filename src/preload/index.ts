@@ -14,7 +14,9 @@ const api: MonitorApi = {
   selfUsage: () => ipcRenderer.invoke('monitor:selfUsage'),
   computerCommand: (deviceId, name, args) =>
     ipcRenderer.invoke('monitor:computerCommand', deviceId, name, args),
+  accountMenu: (open) => ipcRenderer.invoke('monitor:accountMenu', open),
   openComputers: (signIn) => ipcRenderer.invoke('monitor:openComputers', signIn === true),
+  openAccountSettings: () => ipcRenderer.invoke('monitor:openAccountSettings'),
   onSettingsTab: (listener) => {
     const relay = (_event: Electron.IpcRendererEvent, tab: SettingsTab) => listener(tab)
     ipcRenderer.on('monitor:settingsTab', relay)

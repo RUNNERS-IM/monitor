@@ -25,6 +25,7 @@ export type AccountState = {
   /** Whether the nickname was set by hand. Settings leaves the field empty when it was not. */
   custom: boolean
   status: 'signedOut' | 'connecting' | 'connected' | 'elsewhere'
+  sharedLogin?: boolean
 }
 
 /** `canHideIcon`: only macOS offers to hide the menu-bar icon, since its hint and question speak of the Mac. */
@@ -147,6 +148,10 @@ export type MonitorApi = {
   ) => Promise<unknown>
   /** Opens Settings on the Computers tab (and closes the panel); `signIn` opens it with the sign-in sheet up. */
   openComputers: (signIn?: boolean) => Promise<void>
+  openAccountSettings: () => Promise<void>
+  accountMenu: (
+    open: boolean
+  ) => Promise<{ side: 'left' | 'right'; offset: number; submenuWidth: number } | null>
   /** Calls back when the open Settings window is asked to show another tab. */
   onSettingsTab: (listener: (tab: SettingsTab) => void) => () => void
   /** Calls back each time the panel is about to show; returns a function that stops it. */

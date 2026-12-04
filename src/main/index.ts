@@ -312,9 +312,26 @@ function showWithoutFocus(): void {
   panel.showInactive()
 }
 
+let accountMenuOpen = false
+
+function showAccountMenu(open: boolean) {
+  if (!panel) {
+    return null
+  }
+  accountMenuOpen = open
+  if (TRANSLUCENT) {
+    panel.setVibrancy(open ? null : 'menu')
+  }
+  panel.setHasShadow(!open)
+  return placeUnderTray(panel, tray, open)
+}
+
 function hidePanel(): void {
   panel?.hide()
   panel?.setFocusable(true)
+  if (accountMenuOpen) {
+    showAccountMenu(false)
+  }
 }
 
 function togglePanel(): void {
@@ -656,17 +673,22 @@ const COMPUTER_COMMANDS = new Set(['app.quit', 'cleanup.empty', 'runner.pause', 
 const SIGN_IN_PROBLEMS = ['bad', 'none', 'format', 'exists', 'code', 'many']
 const COMMAND_ANSWER_MS = 20 * 1000
 
+let shotAccount: 'signed-in' | 'signed-out' | null = null
+
 /** What the panel's account line and Settings show. */
 function accountState(status: AccountState['status']): AccountState {
   // Why: 스토어 사진처럼 로그인한 모습이 필요한 시험 촬영은 진짜 계정 없이 예시 주소로 로그인된 것처럼 그린다.
-  if (testShots?.account === 'signed-in') {
-    return { email: 'name@example.com', nickname: 'name', custom: false, status: 'connected' }
+  if (testShots) {
+    return (shotAccount ?? testShots.account) === 'signed-in'
+      ? { email: 'name@example.com', nickname: 'name', custom: false, status: 'connected' }
+      : { email: null, nickname: null, custom: false, status: 'signedOut' }
   }
   return {
     email: account.current(),
     nickname: account.nickname(),
     custom: account.customNickname(),
-    status
+    status,
+    sharedLogin: account.sharedLogin()
   }
 }
 
@@ -764,6 +786,13 @@ function registerIpc(): void {
   ipcMain.handle('monitor:openComputers', (_event, signIn: unknown) =>
     openComputers(signIn === true)
   )
+  ipcMain.handle('monitor:openAccountSettings', () => openSettings('account'))
+  ipcMain.handle('monitor:accountMenu', (event, open: unknown) => {
+    if (BrowserWindow.fromWebContents(event.sender) !== panel) {
+      return null
+    }
+    return showAccountMenu(open === true && !!accountState(relay.currentStatus()).email)
+  })
   ipcMain.handle('monitor:translucent', () => TRANSLUCENT)
   ipcMain.handle('monitor:version', () => (DEMO ? DEMO_VERSION : app.getVersion()))
   ipcMain.handle('monitor:menuState', () => menuState())
@@ -785,8 +814,12 @@ function registerIpc(): void {
     const [width] = window.getContentSize()
     window.setContentSize(width, Math.ceil(height))
     // Why: on Windows the panel hangs above the taskbar, so a taller panel must move up to stay attached.
-    if (window === panel && process.platform === 'win32' && panel.isVisible()) {
-      placeUnderTray(panel, tray)
+    if (
+      window === panel &&
+      (accountMenuOpen || process.platform === 'win32') &&
+      panel.isVisible()
+    ) {
+      placeUnderTray(panel, tray, accountMenuOpen)
     }
   })
   ipcMain.on('monitor:closeWindow', (event) => BrowserWindow.fromWebContents(event.sender)?.close())
@@ -1041,6 +1074,52 @@ async function testScenes(pass: TestShotPass): Promise<void> {
     },
     4000
   )
+  if (pass.wants('account') && panel) {
+    try {
+      shotAccount = 'signed-out'
+      showAccountMenu(false)
+      await panel.loadFile(join(app.getAppPath(), 'out/renderer/index.html'), {
+        hash: 'panel',
+        query: { lang: pass.lang, accountShot: shotAccount }
+      })
+      await pass.wait(500)
+      await pass.shot(panel, 'account', '계정-로그인-전')
+      shotAccount = 'signed-in'
+      await panel.loadFile(join(app.getAppPath(), 'out/renderer/index.html'), {
+        hash: 'panel',
+        query: { lang: pass.lang, accountShot: shotAccount }
+      })
+      let opened = false
+      for (let attempt = 0; attempt < 20 && !opened; attempt++) {
+        await pass.wait(150)
+        opened = await click(
+          panel,
+          `document.querySelector('.rm-account-trigger[aria-haspopup="menu"]')`
+        )
+      }
+      let fits = false
+      for (let attempt = 0; attempt < 20 && !fits; attempt++) {
+        await pass.wait(150)
+        fits = (await panel.webContents.executeJavaScript(`(() => {
+          const menu = document.querySelector('.rm-account-submenu');
+          const bounds = menu?.getBoundingClientRect();
+          return !!bounds && bounds.left >= -1 && bounds.right <= innerWidth + 1;
+        })()`)) as boolean
+      }
+      if (opened && fits) {
+        await pass.shot(panel, 'account', '계정-옆-메뉴')
+      } else {
+        pass.fail(
+          'account',
+          '계정-옆-메뉴',
+          `계정 메뉴를 열지 못했거나 창 폭을 넘음 (열림 ${opened}, ${await panel.webContents.executeJavaScript(`JSON.stringify({ viewport: innerWidth, menu: document.querySelector('.rm-account-submenu')?.getBoundingClientRect(), account: document.querySelector('.rm-account-trigger')?.getAttribute('aria-expanded') })`)})`
+        )
+      }
+    } finally {
+      showAccountMenu(false)
+      shotAccount = null
+    }
+  }
 }
 
 /** Puts the tray icon up or takes it down, as Settings' "Show in menu bar" says. Left and right click both open the
