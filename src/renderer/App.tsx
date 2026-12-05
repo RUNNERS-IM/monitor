@@ -1,7 +1,9 @@
 // The tray panel, laid out like Split's macOS menu (runners-menu.css, copied from runners-app-kit/desktop): a heading line with the computer's name,
 // the five summary rows (each opens its details in a box below it), "why it is slow" on top while the computer is
 // slow, then the menu commands. It is the one menu people use; the right-click native menu holds the same commands.
-import { useEffect, useRef, useState } from 'react'
+import { LogOut as AccountLogOut, Settings as AccountSettings } from 'lucide-react'
+import type { CSSProperties } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ChevronDown,
   ChevronRight,
@@ -22,9 +24,9 @@ import { locale, t } from './i18n'
 import * as native from './native'
 import { platform } from './os'
 import type { AccountState, CleanupKind, MenuCommand, Peer, QuitReport } from './native'
-import { RunnersMark } from './runners-account/runners-account'
 import { MenuHead } from './runners-account/runners-menu'
-import panda from './runners-account/assets/panda/face.webp'
+import { MenuAccountRow, type MenuAccountState } from './runners-account/runners-menu-account'
+import type { MenuAccountLocale } from './runners-account/runners-menu-account-text'
 import './runners-account/runners-account.css'
 import type { AppUse, Cleanup, Pressure, QuitKind, Snapshot, Suggestion } from './types'
 import './runners-account/runners-menu.css'
@@ -201,63 +203,73 @@ function SummaryRow({
   )
 }
 
-/** The panel's top line: the RUNNERS account. Signed out, it opens Settings' Computers tab with the sign-in sheet;
- *  signed in, it shows the email with the badge and how the connection stands, and opens the same window
- *  (shared decision 2026-11-05 "네 앱 계정 · 연결 통일" 2A: one way in, the same look in the four apps). */
-function AccountRow() {
+function AccountRow({
+  open,
+  side,
+  toggle
+}: {
+  open: boolean
+  side?: 'left' | 'right'
+  toggle: (open: boolean) => void
+}) {
   const [state, setState] = useState<AccountState | null>(null)
-  useEffect(() => {
-    void native.account().then(setState)
-    return native.onAccount(setState)
+  const [failed, setFailed] = useState(false)
+  const read = useCallback(() => {
+    setFailed(false)
+    void native.account().then(setState, () => setFailed(true))
   }, [])
-  if (!state) {
-    return null
-  }
-  if (!state.email) {
-    return (
-      <button
-        type="button"
-        className="rm-item summary-row account-row"
-        onClick={() => void native.openComputers(true)}
-      >
-        <span className="account-mark" aria-hidden>
-          <RunnersMark size={16} />
-        </span>
-        <span className="rm-label">{t('account.signInLine')}</span>
-        <span className="rm-trailing">
-          <ChevronRight size={12} strokeWidth={ICON_STROKE} className="chevron" aria-hidden />
-        </span>
-      </button>
-    )
-  }
-  const status =
-    state.status === 'connected'
-      ? null
-      : t(`account.status.${state.status === 'elsewhere' ? 'elsewhere' : 'connecting'}`)
+  useEffect(() => {
+    read()
+    const stopAccount = native.onAccount((next) => {
+      setFailed(false)
+      setState(next)
+    })
+    const stopShown = native.onShown(read)
+    return () => {
+      stopAccount()
+      stopShown()
+    }
+  }, [read])
+  const account: MenuAccountState = failed
+    ? { status: 'failed' }
+    : !state
+      ? { status: 'checking' }
+      : !state.email
+        ? { status: 'signed-out' }
+        : {
+            status: 'signed-in',
+            email: state.email,
+            nickname: state.nickname ?? undefined,
+            sharedLogin: state.sharedLogin
+          }
   return (
-    <button
-      type="button"
-      className="rm-item summary-row account-row"
-      onClick={() => void native.openComputers()}
-    >
-      <span className="ra-badge account-badge" aria-hidden>
-        <img src={panda} alt="" draggable={false} />
-      </span>
-      <span className="rm-label">{state.email}</span>
-      <span className="rm-trailing">
-        {status && (
-          <span className={`value ${state.status === 'elsewhere' ? 'rm-high' : ''}`}>{status}</span>
-        )}
-        <ChevronRight size={12} strokeWidth={ICON_STROKE} className="chevron" aria-hidden />
-      </span>
-    </button>
+    <MenuAccountRow
+      state={account}
+      locale={locale as MenuAccountLocale}
+      open={open}
+      side={side}
+      onOpenChange={toggle}
+      onSignIn={() => void native.openComputers(true)}
+      onRetry={read}
+      onSettings={() => void native.openAccountSettings()}
+      onSignOut={() => void native.signOut().then(read, () => setFailed(true))}
+      trailing={
+        state?.email &&
+        state.status !== 'connected' && (
+          <span className={`value ${state.status === 'elsewhere' ? 'rm-high' : ''}`}>
+            {t(`account.status.${state.status === 'elsewhere' ? 'elsewhere' : 'connecting'}`)}
+          </span>
+        )
+      }
+      settingsIcon={<AccountSettings size={16} aria-hidden />}
+      signOutIcon={<AccountLogOut size={16} aria-hidden />}
+    />
   )
 }
 
-/** One line for the account's other computers: the slow ones by name, or that all are fine. Opens the window. */
 function OthersRow({ peers }: { peers: Peer[] }) {
   const slow = peers
-    .filter((p) => p.usage && (p.usage.slowMemory || p.usage.slowCpu))
+    .filter((p) => p.usage && (p.usage.slowMemory || p.usage.slowCpu || p.usage.slowHeat))
     .map((p) => p.name)
   const answering = peers.filter((p) => p.state === 'ok').length
   const value =
@@ -320,7 +332,8 @@ function formatClock(unixSecs: number): string {
 }
 
 // Why: one colour per app in the "who uses it" bar; claude keeps purple so it reads the same every time.
-const APP_COLOURS = ['#ff9f0a', '#bf5af2', '#64d2ff', '#30d158']
+// 앱이 다섯 개 넘게 나와도 같은 색이 두 번 나오지 않게 일곱 색을 둔다(시스템 · 캐시의 회색과도 겹치지 않음).
+const APP_COLOURS = ['#ff9f0a', '#bf5af2', '#64d2ff', '#30d158', '#ff375f', '#5e5ce6', '#ac8e68']
 const CLAUDE_COLOUR = '#bf5af2'
 
 type Part = {
@@ -333,7 +346,6 @@ type Part = {
   empty?: CleanupKind
 }
 
-/** Colours for the apps in order: claude always purple, the others take the next free colour. */
 /** A dev server is named with its repository, so two of them (or one next to "node") can be told apart. */
 function appLabel(app: {
   name: string
@@ -345,6 +357,7 @@ function appLabel(app: {
   return dev && app.folder ? `${app.name} · ${app.folder}` : app.name
 }
 
+/** Colours for the apps in order: claude always purple, the others take the next free colour. */
 function appParts(
   apps: AppUse[],
   size: (app: AppUse) => number,
@@ -733,10 +746,29 @@ function App() {
       : null
   const [open, setOpen] = useState<Section | null>(debugOpen)
   const panelRef = useRef<HTMLElement>(null)
+  const revision = useRef(0)
+  const [accountMenu, setAccountMenu] =
+    useState<Awaited<ReturnType<typeof native.accountMenu>>>(null)
+  const toggleAccountMenu = useCallback((expand: boolean) => {
+    const request = ++revision.current
+    void native.accountMenu(expand).then((result) => {
+      if (request === revision.current) {
+        setAccountMenu(result)
+      }
+    })
+  }, [])
   useFitWindow(panelRef)
   // Why: every open starts folded, so the panel stays short (shared decision 2026-11-02 "[MONITOR] 패널 나누기" 1A);
   // the reason a computer is slow shows in the heading badge and "Worth doing now" instead.
-  useEffect(() => native.onShown(() => setOpen(debugOpen)), [debugOpen])
+  useEffect(
+    () =>
+      native.onShown(() => {
+        revision.current++
+        setAccountMenu(null)
+        setOpen(debugOpen)
+      }),
+    [debugOpen]
+  )
   const others = usePolling<Peer[]>(native.peers, PEERS_REFRESH_MS, shown)
 
   if (!snap) {
@@ -753,7 +785,7 @@ function App() {
     }
     setOpen((now) => (now === section ? null : section))
   }
-  const slow = snap.slowMemory || snap.slowCpu
+  const slow = snap.slowMemory || snap.slowCpu || snap.slowHeat
   const memory = percent(snap.memoryUsed, snap.memoryTotal)
   const disk = percent(snap.diskUsed, snap.diskTotal)
   const memoryTone = PRESSURE_LEVEL[snap.memoryPressure]
@@ -783,34 +815,41 @@ function App() {
     ...(snap.heavyJob ? [t('summary.heavy')] : []),
     ...(people > 0 ? [t('summary.claude', { count: people })] : []),
     ...(jobs > 0 ? [t('summary.background', { count: jobs })] : []),
-    ...(busyRunners > 0 && idleRunners > 0
-      ? [
-          t('summary.runnersMixed', {
-            count: busyRunners + idleRunners,
-            busy: busyRunners,
-            idle: idleRunners
-          })
-        ]
-      : busyRunners > 0
-        ? [t('summary.runnersBusy', { count: busyRunners })]
-        : idleRunners > 0
-          ? [t('summary.runnersIdle', { count: idleRunners })]
-          : []),
+    // Why: 「러너 2 (빌드 1 · 대기 1)」은 영어 · 러시아어 등에서 줄 끝이 잘려 숫자가 안 보였다. 빌드 중인 수만 두고
+    // 대기 수는 펼친 칸의 러너 목록에서 본다.
+    ...(busyRunners > 0
+      ? [t('summary.runnersBusy', { count: busyRunners })]
+      : idleRunners > 0
+        ? [t('summary.runnersIdle', { count: idleRunners })]
+        : []),
     ...(working.length === 0 && offRunners > 0
       ? [t('summary.runnersOff', { count: offRunners })]
       : [])
   ].join(' · ')
-  const status = snap.slowMemory ? 'slowMemory' : 'slowCpu'
+  const status = snap.slowMemory ? 'slowMemory' : snap.slowCpu ? 'slowCpu' : 'slowHeat'
   const cpuTone = level(snap.cpuPercent)
   const diskTone = level(disk)
 
   return (
-    <main ref={panelRef} className="panel">
-      <AccountRow />
+    <main
+      ref={panelRef}
+      className="panel"
+      data-account-expanded={accountMenu ? '' : undefined}
+      style={
+        accountMenu
+          ? ({
+              marginLeft: accountMenu.offset,
+              '--rm-account-submenu-width': `${accountMenu.submenuWidth}px`
+            } as CSSProperties)
+          : undefined
+      }
+    >
+      <AccountRow open={!!accountMenu} side={accountMenu?.side} toggle={toggleAccountMenu} />
       <div className="rm-separator" />
       <MenuHead
         name={snap.host}
-        sub={snap.os}
+        // Why: 영어 · 독일어처럼 상태 배지가 긴 언어에서 「macOS 26.5 Tah…」로 잘려, 이름(Tahoe)은 빼고 판 번호만 둔다.
+        sub={snap.os.replace(/^(macOS [\d.]+) \D.*$/, '$1')}
         // Why: a "normal" badge on every open said nothing, so the badge shows only when something is wrong.
         badge={
           slow ? (
@@ -849,6 +888,7 @@ function App() {
         <div className="rm-note">{t('panel.cpuDetail')}</div>
         <Breakdown {...cpuBreakdown} label={t('panel.cpu')} />
         {snap.slowCpu && <div className="rm-note">{t('slow.cpu')}</div>}
+        {snap.slowHeat && <div className="rm-note">{t('slow.heat')}</div>}
         {spotlightBusy && <div className="rm-note">{t('slow.spotlight')}</div>}
         {quitNote(cpuBreakdown.parts)}
       </SummaryRow>
@@ -926,7 +966,10 @@ function App() {
               // Why: Monitor shows how much is running, never what a session is called or doing (shared decision 2026-11-02
               // "[PROGRAM] 앱 연동 걷기" 4A); sessions belong to Prompt.
               text={t('panel.claudeRow', {
-                name: session.human ? 'claude' : t('panel.claudeJob'),
+                // Why: 데모 실행은 claude 줄 이름을 일반 이름(AI 도구 등)으로 바꿔 보내, 이 줄도 그 이름을 따른다.
+                name: session.human
+                  ? (snap.topMemory.find((app) => app.sessions != null)?.name ?? 'claude')
+                  : t('panel.claudeJob'),
                 time: formatDuration(session.runningSecs)
               })}
               state={t(session.busy ? 'panel.claudeBusy' : 'panel.claudeIdle')}

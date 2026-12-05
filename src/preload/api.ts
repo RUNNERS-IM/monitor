@@ -20,7 +20,12 @@ export type SettingsTab = 'computers' | 'general' | 'account' | 'about'
  *  computers and the phone app). */
 export type AccountState = {
   email: string | null
+  /** The name beside the panda: the nickname set by hand, otherwise the part of the email before @. */
+  nickname: string | null
+  /** Whether the nickname was set by hand. Settings leaves the field empty when it was not. */
+  custom: boolean
   status: 'signedOut' | 'connecting' | 'connected' | 'elsewhere'
+  sharedLogin?: boolean
 }
 
 /** `canHideIcon`: only macOS offers to hide the menu-bar icon, since its hint and question speak of the Mac. */
@@ -76,7 +81,14 @@ export type PeerUsage = {
   diskTotal: number
   slowMemory: boolean
   slowCpu: boolean
-  topMemory: { name: string; memory: number; quit?: 'app' | 'process' | null }[]
+  slowHeat?: boolean
+  topMemory: {
+    name: string
+    memory: number
+    quit?: 'app' | 'process' | null
+    /** AI 세션 묶음 줄이면 그 개수. 패널처럼 「AI 세션 N개」로 보이게 한다. 옛 컴퓨터는 보내지 않는다. */
+    sessions?: number | null
+  }[]
   claudeSessions: number
   runnersBusy: number
   runnersIdle: number
@@ -136,6 +148,10 @@ export type MonitorApi = {
   ) => Promise<unknown>
   /** Opens Settings on the Computers tab (and closes the panel); `signIn` opens it with the sign-in sheet up. */
   openComputers: (signIn?: boolean) => Promise<void>
+  openAccountSettings: () => Promise<void>
+  accountMenu: (
+    open: boolean
+  ) => Promise<{ side: 'left' | 'right'; offset: number; submenuWidth: number } | null>
   /** Calls back when the open Settings window is asked to show another tab. */
   onSettingsTab: (listener: (tab: SettingsTab) => void) => () => void
   /** Calls back each time the panel is about to show; returns a function that stops it. */
@@ -183,6 +199,9 @@ export type MonitorApi = {
   onSignIn: (listener: () => void) => () => void
   /** 사용 통계를 아직 묻지 않았는가(ask)와 동의했는가(granted). */
   signOut: () => Promise<void>
+  /** Sets the account's nickname, shared by every RUNNERS app; an empty name goes back to the part of the email before @.
+   *  Null when saved, "format" when over 30 letters, "network" when the server could not be reached. */
+  setNickname: (name: string) => Promise<null | 'format' | 'network'>
   /** Joins the relay again after another connection with this computer's id took its place. */
   reconnect: () => Promise<void>
 }

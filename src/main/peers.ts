@@ -4,6 +4,7 @@
 // runners on them with the phones' commands, after asking in its own window (decision 2026-11-07 1A, 3B).
 // Commands for numbers come back at once; the others first hear 「받음」 and then wait for the result (kit relay-core).
 import * as relay from './relay'
+import { demoAppName, demoComputerName } from './demo-names'
 
 /** How often the other computers are asked: slowly with nothing open, quickly while Settings (with its Computers tab) is open. */
 const SLOW_MS = 30 * 1000
@@ -27,10 +28,18 @@ export type Usage = {
   diskTotal: number
   slowMemory: boolean
   slowCpu: boolean
+  /** 열 때문에 느려짐. 옛 Monitor 는 보내지 않는다. */
+  slowHeat?: boolean
   /** The icon's level, held for a minute like slowMemory and slowCpu: "fine", "warn" or "bad" (memory critical).
    *  Optional because older Monitors do not send it. */
   level?: 'fine' | 'warn' | 'bad'
-  topMemory: { name: string; memory: number; quit?: 'app' | 'process' | null }[]
+  topMemory: {
+    name: string
+    memory: number
+    quit?: 'app' | 'process' | null
+    /** AI 세션 묶음 줄이면 그 개수. 패널처럼 「AI 세션 N개」로 보이게 한다. 옛 컴퓨터는 보내지 않는다. */
+    sessions?: number | null
+  }[]
   claudeSessions: number
   runnersBusy: number
   runnersIdle: number
@@ -133,7 +142,9 @@ export function askNow(): void {
 /** The other computers, slow ones first, then by name. Empty when signed out. */
 export function peerList(): Peer[] {
   const rank = (peer: Peer) =>
-    peer.usage && (peer.usage.slowMemory || peer.usage.slowCpu) && peer.state !== 'offline'
+    peer.usage &&
+    (peer.usage.slowMemory || peer.usage.slowCpu || peer.usage.slowHeat) &&
+    peer.state !== 'offline'
       ? 0
       : peer.state === 'ok'
         ? 1
@@ -141,14 +152,19 @@ export function peerList(): Peer[] {
   return [...peers.values()].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name))
 }
 
-export function topApps<T extends { name: string; memory: number }>(
+export function topApps<T extends { name: string; memory: number; sessions?: number | null }>(
   apps: T[]
-): { name: string; memory: number }[] {
-  return apps.slice(0, TOP_APPS).map((app) => ({ name: app.name, memory: app.memory }))
+): { name: string; memory: number; sessions?: number }[] {
+  return apps.slice(0, TOP_APPS).map((app) => ({
+    name: app.name,
+    memory: app.memory,
+    // Why: 패널은 이 줄을 「AI 세션 N개」로 부르는데 모든 컴퓨터 창 · 휴대폰은 앱 이름(claude)으로 불러 같은 줄이 둘로 보였다.
+    ...(app.sessions != null ? { sessions: app.sessions } : {})
+  }))
 }
 
 /** Debug runs only: made-up computers for the homepage screenshots, with no real names or numbers. */
-export function demoPeers(korean: boolean): Peer[] {
+export function demoPeers(lang: string): Peer[] {
   const gb = 1024 ** 3
   const make = (
     name: string,
@@ -167,7 +183,7 @@ export function demoPeers(korean: boolean): Peer[] {
     usage: {
       host: name,
       os: 'macOS 26.5 Tahoe',
-      version: '2.6.1102',
+      version: '2.6.110201',
       cpuPercent: cpu,
       memoryUsed: (mem / 100) * 32 * gb,
       memoryTotal: 32 * gb,
@@ -176,16 +192,16 @@ export function demoPeers(korean: boolean): Peer[] {
       diskTotal: 1000 * gb,
       slowMemory: slow,
       slowCpu: false,
-      topMemory: apps.map(([app, size]) => ({ name: app, memory: size * gb })),
+      topMemory: apps.map(([app, size]) => ({ name: demoAppName(app, lang), memory: size * gb })),
       claudeSessions: claude,
       runnersBusy: busy,
       runnersIdle: 1 - busy,
       cleanable: 38.4 * gb
     }
   })
-  const office = korean
-    ? ['디자인 맥', '빌드 맥', '회의실 맥', '서버 맥']
-    : ['Design Mac', 'Build Mac', 'Meeting Room Mac', 'Server Mac']
+  const office = (['designMac', 'buildMac', 'meetingMac', 'serverMac'] as const).map((computer) =>
+    demoComputerName(computer, lang)
+  )
   return [
     make(
       office[1],
@@ -245,7 +261,7 @@ export function demoPeers(korean: boolean): Peer[] {
     ),
     {
       deviceId: 'laptop',
-      name: korean ? '노트북' : 'Laptop',
+      name: demoComputerName('laptop', lang),
       state: 'offline',
       usage: null,
       at: null

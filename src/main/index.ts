@@ -9,6 +9,8 @@ import {
   ipcMain,
   nativeTheme,
   Notification,
+  powerMonitor,
+  session,
   shell,
   type Tray
 } from 'electron'
@@ -16,6 +18,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import * as account from './account'
 import { currentLocale, setLocale, t } from './i18n'
+import { demoAppName } from './demo-names'
 import { osSuffix } from '../shared/os-words'
 import * as login from './login'
 import { buildMenu, forgetIcons, type Command, type MenuState } from './menu'
@@ -35,7 +38,7 @@ import {
 import { readSettings, writeSettings } from './settings'
 import { noteCpu, noteFrontApp, suggestions, type Suggestion } from './suggest'
 import { createTray, showReading, type Level } from './tray'
-import type { Emptied, QuitReport, SettingsTab } from '../preload/api'
+import type { AccountState, Emptied, QuitReport, SettingsTab } from '../preload/api'
 import { diskPercent, type Snapshot } from './types'
 import { checkNow, startUpdates } from './updates'
 import {
@@ -88,7 +91,7 @@ const DEMO = DEV && (!!process.env.MONITOR_DEMO || !!testShots)
 const DEMO_OS = 'macOS 26.5 Tahoe'
 // Why: 시험 실행은 `MONITOR_TEST_PLATFORM=win32|linux` 로 Mac 에서도 다른 운영체제의 글을 띄워 본다. 글만 바꾸고 동작은 그대로다.
 const WORDS_PLATFORM = (DEV && process.env.MONITOR_TEST_PLATFORM) || process.platform
-const DEMO_VERSION = '2.6.1102'
+const DEMO_VERSION = '2.6.110201'
 // Why: a debug run keeps its own data folder, so it runs next to the installed Monitor (which holds the
 // single-instance lock on the shared folder) and never signs it in or out.
 if (DEV) {
@@ -99,7 +102,7 @@ if (DEV && process.env.MONITOR_LANG) {
   app.commandLine.appendSwitch('lang', process.env.MONITOR_LANG)
 }
 
-type Reason = 'memory' | 'cpu'
+type Reason = 'memory' | 'cpu' | 'heat'
 /** What the panel gets: the reading plus what only the app knows. */
 type PanelSnapshot = Snapshot & { suggestions: Suggestion[]; level: Level }
 
@@ -120,18 +123,26 @@ let tailnetName: string | null = null
  *  Tailscale name as the host, the name the Computers tab and the phones use (the system name otherwise). */
 function held(snap: Snapshot): Snapshot & { level: Level } {
   if (DEMO) {
-    return { ...snap, level: snap.slowMemory || snap.slowCpu ? 'warn' : 'fine' }
+    return { ...snap, level: snap.slowMemory || snap.slowCpu || snap.slowHeat ? 'warn' : 'fine' }
   }
   return {
     ...snap,
     host: tailnetName ?? snap.host,
     slowMemory: heldNow.held.includes('memory'),
     slowCpu: heldNow.held.includes('cpu'),
+    slowHeat: heldNow.held.includes('heat'),
     level: heldNow.level
   }
 }
 /** Debug runs only: the same reading with made-up names, shown in the panel for public screenshots. */
 let latestDemo: Snapshot | null = null
+
+/** 데모 숫자의 다른 회사 앱 이름(Google Chrome 등)을 앱 언어의 일반 이름으로 바꾼다(demo-names.ts). */
+function withDemoNames(snap: Snapshot): Snapshot {
+  const rename = (apps: Snapshot['topMemory']) =>
+    apps.map((app) => ({ ...app, name: demoAppName(app.name, currentLocale()) }))
+  return { ...snap, topMemory: rename(snap.topMemory), topCpu: rename(snap.topCpu) }
+}
 type CleanupResult = {
   total: number
   kinds?: { kind: string; bytes: number }[]
@@ -190,8 +201,23 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 function reasons(snap: Snapshot): [Reason, boolean][] {
   return [
     ['memory', snap.slowMemory],
-    ['cpu', snap.slowCpu]
+    ['cpu', snap.slowCpu],
+    ['heat', !!snap.slowHeat]
   ]
+}
+
+/** macOS 가 열 때문에 CPU 를 늦추는 중인가(발열 상태 serious · critical). 다른 운영체제는 알 길이 없어 늘 false.
+ *  Why: 메모리 · CPU 숫자가 멀쩡한데 느린 경우의 흔한 원인이라, 숫자만 보면 까닭을 못 찾는다. */
+function hotNow(): boolean {
+  // Why: 개발 실행은 `MONITOR_TEST_HEAT=1` 로 뜨거운 Mac 을 흉내 내 배지 · 설명 줄을 찍어 본다.
+  if (DEV && process.env.MONITOR_TEST_HEAT) {
+    return true
+  }
+  if (process.platform !== 'darwin') {
+    return false
+  }
+  const state = powerMonitor.getCurrentThermalState()
+  return state === 'serious' || state === 'critical'
 }
 
 const today = () => new Date().toDateString()
@@ -238,6 +264,7 @@ function notifyIfSlow(snap: Snapshot, held: Reason[], suggested: Suggestion[]): 
       continue
     }
     writeSettings({ noticedOn: { ...noticedOn, [reason]: today() } })
+    // Why: 열은 CPU 를 오래 쓴 앱에서 나오므로 발열 알림도 CPU 를 많이 쓰는 앱을 적는다.
     const apps =
       reason === 'memory'
         ? snap.topMemory
@@ -285,9 +312,28 @@ function showWithoutFocus(): void {
   panel.showInactive()
 }
 
+let accountMenuOpen = false
+
+function showAccountMenu(open: boolean) {
+  if (!panel) {
+    return null
+  }
+  accountMenuOpen = open
+  if (TRANSLUCENT && process.platform === 'darwin') {
+    panel.setVibrancy(open ? null : 'menu')
+  } else if (TRANSLUCENT && process.platform === 'win32') {
+    panel.setBackgroundMaterial(open ? 'none' : 'acrylic')
+  }
+  panel.setHasShadow(!open)
+  return placeUnderTray(panel, tray, open)
+}
+
 function hidePanel(): void {
   panel?.hide()
   panel?.setFocusable(true)
+  if (accountMenuOpen) {
+    showAccountMenu(false)
+  }
 }
 
 function togglePanel(): void {
@@ -414,6 +460,7 @@ async function sampleLoop(): Promise<void> {
     const started = Date.now()
     try {
       const snap = JSON.parse(await sampler!.sample()) as Snapshot
+      snap.slowHeat = hotNow()
       heldNow = trackSlow(snap)
       void tailnet()
         .then((net) => (tailnetName = net?.self.name ?? null))
@@ -429,7 +476,16 @@ async function sampleLoop(): Promise<void> {
       latest = snap
       if (DEMO) {
         const demo = sampler!.demoSnapshot(currentLocale() === 'ko')
-        latestDemo = demo ? (JSON.parse(demo) as Snapshot) : null
+        latestDemo = demo
+          ? {
+              ...withDemoNames(JSON.parse(demo) as Snapshot),
+              slowHeat: snap.slowHeat,
+              // Why: `MONITOR_TEST_HEAT=only` 는 데모의 메모리 · CPU 느림을 꺼서 발열 배지만 뜬 모습을 찍는다.
+              ...(process.env.MONITOR_TEST_HEAT === 'only'
+                ? { slowMemory: false, slowCpu: false }
+                : {})
+            }
+          : null
       }
       // Why: in a demo run the menu-bar icon shows the made-up numbers too, so it matches the panel in a screenshot.
       if (tray) {
@@ -532,7 +588,7 @@ async function emptyKind(kind: string): Promise<Emptied> {
 }
 
 /** What this computer tells the account's other Monitors: names and numbers only. */
-function usage(from: Snapshot | null = latest): Usage | null {
+function usage(from: Snapshot | null = latest, cleanup = latestCleanup): Usage | null {
   if (!from) {
     return null
   }
@@ -550,12 +606,13 @@ function usage(from: Snapshot | null = latest): Usage | null {
     diskTotal: snap.diskTotal,
     slowMemory: snap.slowMemory,
     slowCpu: snap.slowCpu,
+    slowHeat: !!snap.slowHeat,
     level: snap.level,
     topMemory: topApps(snap.topMemory),
     claudeSessions: snap.claudeSessions?.length ?? 0,
     runnersBusy: running.filter((r) => r.busy).length,
     runnersIdle: running.filter((r) => !r.busy).length,
-    cleanable: latestCleanup?.total ?? null
+    cleanable: cleanup?.total ?? null
   }
 }
 
@@ -567,26 +624,26 @@ async function computerName(): Promise<string> {
 
 /** What the phone app shows for this computer: the same numbers as the Computers tab, plus what can be
  *  emptied by kind and the runners by name, so the phone can offer those commands. */
-function phoneState(): unknown {
-  const mine = usage()
-  if (!mine || !latest) {
+function phoneState(from: Snapshot | null = latest, cleanup = latestCleanup): unknown {
+  const mine = usage(from, cleanup)
+  if (!mine || !from) {
     return null
   }
   return {
     ...mine,
     // Why: the phone offers Quit only where this panel does, and says whether the app asks to save first.
-    topMemory: mine.topMemory.map((a, i) => ({ ...a, quit: latest!.topMemory[i]?.quit ?? null })),
-    topCpu: latest.topCpu
+    topMemory: mine.topMemory.map((a, i) => ({ ...a, quit: from.topMemory[i]?.quit ?? null })),
+    topCpu: from.topCpu
       .slice(0, 5)
       .map((a) => ({ name: a.name, cpuPercent: a.cpuPercent, quit: a.quit })),
     // Why: the Computers tab of another computer offers commands only to a Monitor that takes them (4A).
     hostCommands: true,
     // Why: another computer shows what this panel would suggest; the folder is left out, since no path leaves the computer.
-    suggestions: suggestions(latest, latestCleanup).map((s) =>
+    suggestions: suggestions(from, cleanup).map((s) =>
       s.action === 'quit' ? { ...s, folder: undefined } : s
     ),
-    cleanupKinds: latestCleanup?.kinds ?? [],
-    runners: latest.runners.map((r) => ({
+    cleanupKinds: cleanup?.kinds ?? [],
+    runners: from.runners.map((r) => ({
       name: r.name,
       busy: r.busy,
       off: r.off ?? false,
@@ -617,6 +674,31 @@ const COMPUTER_COMMANDS = new Set(['app.quit', 'cleanup.empty', 'runner.pause', 
 /** 공통 로그인 창이 원인별로 보여 주는 오류 코드(kit runners-account.tsx 의 SignInProblem). */
 const SIGN_IN_PROBLEMS = ['bad', 'none', 'format', 'exists', 'code', 'many']
 const COMMAND_ANSWER_MS = 20 * 1000
+
+let shotAccount: 'signed-in' | 'signed-out' | null = null
+
+/** What the panel's account line and Settings show. */
+function accountState(status: AccountState['status']): AccountState {
+  // Why: 스토어 사진처럼 로그인한 모습이 필요한 시험 촬영은 진짜 계정 없이 예시 주소로 로그인된 것처럼 그린다.
+  if (testShots) {
+    return (shotAccount ?? testShots.account) === 'signed-in'
+      ? { email: 'name@example.com', nickname: 'name', custom: false, status: 'connected' }
+      : { email: null, nickname: null, custom: false, status: 'signedOut' }
+  }
+  return {
+    email: account.current(),
+    nickname: account.nickname(),
+    custom: account.customNickname(),
+    status,
+    sharedLogin: account.sharedLogin()
+  }
+}
+
+function sendAccount(status: AccountState['status']): void {
+  for (const window of BrowserWindow.getAllWindows()) {
+    window.webContents.send('monitor:account', accountState(status))
+  }
+}
 
 /** Set when Settings is opened to sign in, and taken by its Computers tab once it has loaded. */
 let signInWanted = false
@@ -660,12 +742,13 @@ function registerIpc(): void {
   ipcMain.handle('monitor:resumeRunner', (_event, name: string) => {
     return resumeRunner(String(name))
   })
-  // Why: demo names follow the page's language (`?lang=` in screenshot runs), not the app's.
+  // Why: demo names follow the page's language (`?lang=` in screenshot runs), not the app's. Signed out, the demo
+  // shows no other computers either, as a real signed-out Monitor does (peerList is empty then).
   ipcMain.handle('monitor:peers', (event) =>
     DEMO
-      ? demoPeers(
-          (new URL(event.sender.getURL()).searchParams.get('lang') ?? currentLocale()) === 'ko'
-        )
+      ? accountState(relay.currentStatus()).email
+        ? demoPeers(new URL(event.sender.getURL()).searchParams.get('lang') ?? currentLocale())
+        : []
       : peerList()
   )
   // Why: the window's buttons send what a phone sends: to the computer chosen, or to this one's own commands (null).
@@ -691,8 +774,12 @@ function registerIpc(): void {
   )
   // Why: the cards are named as Tailscale names the computers (m1-pro-2), not by the system host name.
   ipcMain.handle('monitor:selfUsage', async () => {
+    // Why: 데모(시험 촬영 · 스토어 사진)도 실제와 같은 길로 만들어, 끄기 단추 · 정리할 거리가 패널과 같게 나온다.
     if (DEMO) {
-      return usage(latestDemo)
+      return phoneState(
+        latestDemo,
+        JSON.parse(native.demoCleanup() ?? 'null') as CleanupResult | null
+      )
     }
     const mine = phoneState() as Usage | null
     const net = await tailnet()
@@ -701,8 +788,15 @@ function registerIpc(): void {
   ipcMain.handle('monitor:openComputers', (_event, signIn: unknown) =>
     openComputers(signIn === true)
   )
+  ipcMain.handle('monitor:openAccountSettings', () => openSettings('account'))
+  ipcMain.handle('monitor:accountMenu', (event, open: unknown) => {
+    if (BrowserWindow.fromWebContents(event.sender) !== panel) {
+      return null
+    }
+    return showAccountMenu(open === true && !!accountState(relay.currentStatus()).email)
+  })
   ipcMain.handle('monitor:translucent', () => TRANSLUCENT)
-  ipcMain.handle('monitor:version', () => app.getVersion())
+  ipcMain.handle('monitor:version', () => (DEMO ? DEMO_VERSION : app.getVersion()))
   ipcMain.handle('monitor:menuState', () => menuState())
   ipcMain.handle('monitor:command', (_event, command: Command) => {
     run(command)
@@ -722,16 +816,17 @@ function registerIpc(): void {
     const [width] = window.getContentSize()
     window.setContentSize(width, Math.ceil(height))
     // Why: on Windows the panel hangs above the taskbar, so a taller panel must move up to stay attached.
-    if (window === panel && process.platform === 'win32' && panel.isVisible()) {
-      placeUnderTray(panel, tray)
+    if (
+      window === panel &&
+      (accountMenuOpen || process.platform === 'win32') &&
+      panel.isVisible()
+    ) {
+      placeUnderTray(panel, tray, accountMenuOpen)
     }
   })
   ipcMain.on('monitor:closeWindow', (event) => BrowserWindow.fromWebContents(event.sender)?.close())
   ipcMain.handle('monitor:updateOffer', () => updateOffer())
-  ipcMain.handle('monitor:account', () => ({
-    email: account.current(),
-    status: relay.currentStatus()
-  }))
+  ipcMain.handle('monitor:account', () => accountState(relay.currentStatus()))
   // Why: IPC 로 던진 오류는 메시지 앞에 꼬리가 붙어, 로그인 창이 읽는 코드만 답으로 돌려준다.
   const signInProblem = async (work: () => Promise<unknown>) => {
     try {
@@ -770,6 +865,15 @@ function registerIpc(): void {
     return wanted
   })
   ipcMain.handle('monitor:signOut', () => account.signOut())
+  // 비우고 저장하면 이메일 @ 앞부분으로 돌아간다. 30자를 넘으면 "format", 서버에 닿지 못하면 "network".
+  ipcMain.handle('monitor:setNickname', async (_event, name: unknown) => {
+    try {
+      await account.setNickname(String(name ?? ''))
+      return null
+    } catch (error) {
+      return error instanceof Error && error.message === 'format' ? 'format' : 'network'
+    }
+  })
   ipcMain.handle('monitor:reconnect', () => relay.reconnect())
   ipcMain.on('monitor:answerUpdate', (_event, answer: unknown) =>
     answerUpdate(answer === 'install' ? 'install' : 'later')
@@ -927,9 +1031,41 @@ async function testScenes(pass: TestShotPass): Promise<void> {
     )
     prompt?.close()
   }
+  // 저절로 깔린 뒤 처음 열 때 한 번 뜨는 알림: 닫힌 채와 「바뀐 점 보기」를 누른 뒤.
+  for (const opened of [false, true]) {
+    let prompt = null as ReturnType<typeof askUpdate> | null
+    await take(
+      'popups',
+      opened ? '업데이트-완료-바뀐-점' : '업데이트-완료',
+      () => {
+        prompt = askUpdate(
+          {
+            version: '2.6.110701',
+            notes: debugNotes(),
+            downloading: false,
+            percent: 100,
+            installed: true
+          },
+          false
+        )
+        return updateWindowOpen()
+      },
+      2500,
+      opened
+        ? async (window) => {
+            await click(
+              window,
+              `document.querySelector('.update-buttons .rw-button:not(.default)')`
+            )
+            await pass.wait(900)
+          }
+        : undefined
+    )
+    prompt?.close()
+  }
   // 로그인 시트: 메뉴 막대 창의 계정 줄을 눌렀을 때처럼 모든 컴퓨터 창 위에 뜬다.
   if (pass.account === 'signed-in') {
-    pass.note('로그인한 상태는 만들지 않는다. 계정 화면은 로그인 전 모양으로 찍는다')
+    pass.note('로그인한 상태는 예시 주소(name@example.com)로 그린다. 로그인 시트도 그 위에 뜬다')
   }
   await take(
     'account',
@@ -940,6 +1076,52 @@ async function testScenes(pass: TestShotPass): Promise<void> {
     },
     4000
   )
+  if (pass.wants('account') && panel) {
+    try {
+      shotAccount = 'signed-out'
+      showAccountMenu(false)
+      await panel.loadFile(join(app.getAppPath(), 'out/renderer/index.html'), {
+        hash: 'panel',
+        query: { lang: pass.lang, accountShot: shotAccount }
+      })
+      await pass.wait(500)
+      await pass.shot(panel, 'account', '계정-로그인-전')
+      shotAccount = 'signed-in'
+      await panel.loadFile(join(app.getAppPath(), 'out/renderer/index.html'), {
+        hash: 'panel',
+        query: { lang: pass.lang, accountShot: shotAccount }
+      })
+      let opened = false
+      for (let attempt = 0; attempt < 20 && !opened; attempt++) {
+        await pass.wait(150)
+        opened = await click(
+          panel,
+          `document.querySelector('.rm-account-trigger[aria-haspopup="menu"]')`
+        )
+      }
+      let fits = false
+      for (let attempt = 0; attempt < 20 && !fits; attempt++) {
+        await pass.wait(150)
+        fits = (await panel.webContents.executeJavaScript(`(() => {
+          const menu = document.querySelector('.rm-account-submenu');
+          const bounds = menu?.getBoundingClientRect();
+          return !!bounds && bounds.left >= -1 && bounds.right <= innerWidth + 1;
+        })()`)) as boolean
+      }
+      if (opened && fits) {
+        await pass.shot(panel, 'account', '계정-옆-메뉴')
+      } else {
+        pass.fail(
+          'account',
+          '계정-옆-메뉴',
+          `계정 메뉴를 열지 못했거나 창 폭을 넘음 (열림 ${opened}, ${await panel.webContents.executeJavaScript(`JSON.stringify({ viewport: innerWidth, menu: document.querySelector('.rm-account-submenu')?.getBoundingClientRect(), account: document.querySelector('.rm-account-trigger')?.getAttribute('aria-expanded') })`)})`
+        )
+      }
+    } finally {
+      showAccountMenu(false)
+      shotAccount = null
+    }
+  }
 }
 
 /** Puts the tray icon up or takes it down, as Settings' "Show in menu bar" says. Left and right click both open the
@@ -981,6 +1163,12 @@ function openedAgain(): void {
 function start(): void {
   // Why: Monitor lives in the tray only, so it should not take a Dock slot on macOS.
   app.dock?.hide()
+  // Why: Monitor's pages never need the camera, microphone, location or any other web permission, so every request
+  // is refused at once without asking the user.
+  session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) =>
+    callback(false)
+  )
+  session.defaultSession.setPermissionCheckHandler(() => false)
   registerIpc()
   login.applyDefault()
   sampler = new native.Sampler()
@@ -1011,13 +1199,15 @@ function start(): void {
   // Why: the panel's account line and Settings show whether this computer is on the relay as it
   // changes, and the other computers are asked as soon as it joins rather than up to 30 seconds later.
   relay.onStatus((status) => {
-    for (const window of BrowserWindow.getAllWindows()) {
-      window.webContents.send('monitor:account', { email: account.current(), status })
-    }
+    sendAccount(status)
     if (status === 'connected') {
       askNow()
     }
   })
+  // 로그인 · 로그아웃과 별명이 바뀔 때도 패널 계정 줄과 설정 창이 따라간다.
+  account.onChange(() => sendAccount(relay.currentStatus()))
+  // 다른 앱에서 바꾼 별명을 켤 때 따라간다. 로그아웃이면 아무것도 하지 않고, 실패해도 던지지 않는다.
+  void account.loadProfile()
   startUpdates()
   if (DEV) {
     debugHooks()

@@ -195,7 +195,7 @@ body,
 }
 
 .row-state.busy {
-  color: var(--rm-high);
+  color: var(--rm-high-text);
   font-weight: 600;
 }
 
@@ -314,7 +314,7 @@ body,
 .suggest-title {
   margin: 0 14px 4px;
   font-weight: 600;
-  color: var(--rm-high);
+  color: var(--rm-high-text);
 }
 
 .suggest-line {
@@ -341,6 +341,13 @@ body,
 .suggest-why {
   color: var(--rm-text-secondary);
   font-size: 11px;
+}
+
+/* Why: 독일어처럼 긴 언어에서 「gibt 3.…」로 잘려 확보할 용량 · 실패 까닭이 안 보여, 까닭 줄은 잘라 숨기지 않고 줄을 바꾼다. */
+.suggest-text span.suggest-why {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 /* Why: the account line has no value to make room for, so its label (an email, or the sign-in line) takes the width. */
@@ -371,4 +378,15 @@ body,
 /* Why: the kit's mark carries the space it needs above the sign-in sheet's title, which pushed it up in this row. */
 .account-row .account-mark .ra-mark {
   margin-bottom: 0;
+}
+
+.panel[data-account-expanded] {
+  width: 300px;
+  box-sizing: border-box;
+  background: var(--r-raised);
+  border-radius: var(--rm-radius);
+}
+
+html[data-translucent='false'] body:has(.panel[data-account-expanded]) {
+  background: transparent;
 }

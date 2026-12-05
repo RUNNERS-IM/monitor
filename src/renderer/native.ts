@@ -65,6 +65,8 @@ export const computerCommand = (
   args: Record<string, unknown>
 ) => api().computerCommand(deviceId, name, args)
 export const openComputers = (signIn?: boolean) => api().openComputers(signIn)
+export const openAccountSettings = () => api().openAccountSettings()
+export const accountMenu = (open: boolean) => api().accountMenu(open)
 export const onSettingsTab = (listener: (tab: SettingsTab) => void) => api().onSettingsTab(listener)
 export const onShown = (listener: () => void) => api().onShown(listener)
 export const onHidden = (listener: () => void) => api().onHidden(listener)
@@ -89,6 +91,7 @@ export const resetPassword = (email: string, code: string, password: string) =>
 export const takeSignIn = () => api().takeSignIn()
 export const onSignIn = (listener: () => void) => api().onSignIn(listener)
 export const signOut = () => api().signOut()
+export const setNickname = (name: string) => api().setNickname(name)
 export const reconnect = () => api().reconnect()
 
 /** 운영체제가 창 뒤를 흐리게 그리는 곳에서 메뉴 막대 패널만 투명하게 둔다. */

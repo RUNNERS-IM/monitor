@@ -96,6 +96,7 @@ jobs:
     secrets: inherit
     with:
       os: ${{ matrix.os }}
+      sign_windows_update: ${{ github.event_name == 'push' || inputs.publish }}
       runner: ${{ matrix.runner }}
       builder: ${{ matrix.builder }}
       version: ${{ needs.version.outputs.version }}

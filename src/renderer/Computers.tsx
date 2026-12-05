@@ -43,11 +43,16 @@ const pct = (used: number, total: number) => (total > 0 ? Math.round((used * 100
 const gb = formatGb
 const clock = (ms: number) =>
   new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-const slowOf = (u: PeerUsage | null) => !!u && (u.slowMemory || u.slowCpu)
+const slowOf = (u: PeerUsage | null) => !!u && (u.slowMemory || u.slowCpu || !!u.slowHeat)
 /** Why: the panel colours memory by macOS's pressure level, and a Mac uses most of its memory on purpose, so this
  *  window does the same; otherwise one Mac looked fine in the panel and slow here. */
 const memoryTone = (u: PeerUsage) =>
   u.memoryPressure === 'critical' ? 'full' : u.memoryPressure === 'warn' ? 'high' : 'ok'
+
+/** 패널과 같은 이름: AI 세션 묶음 줄은 「AI 세션 N개」, 나머지는 앱 이름. */
+function appName(app: { name: string; sessions?: number | null }): string {
+  return app.sessions != null ? t('slow.claudeSessions', { count: app.sessions }) : app.name
+}
 
 function Bar({ value, tone: given }: { value: number; tone?: 'ok' | 'high' | 'full' }) {
   const tone = given ?? (value >= 90 ? 'full' : value >= 75 ? 'high' : 'ok')
@@ -88,7 +93,13 @@ function CardView({
   onChoose: () => void
 }) {
   const u = card.usage
-  const status = u?.slowMemory ? t('status.slowMemory') : u?.slowCpu ? t('status.slowCpu') : null
+  const status = u?.slowMemory
+    ? t('status.slowMemory')
+    : u?.slowCpu
+      ? t('status.slowCpu')
+      : u?.slowHeat
+        ? t('status.slowHeat')
+        : null
   return (
     <button
       type="button"
@@ -373,10 +384,11 @@ function Detail({
         <div>
           <div className="c-sec">{t('computers.apps')}</div>
           {u.topMemory.map((app) => {
+            const label = appName(app)
             const action = app.quit ? quitAction(app.name, app.quit, remote) : null
             return (
               <div key={app.name} className="c-line">
-                <span>{app.name}</span>
+                <span>{label}</span>
                 <b>{gb(app.memory)}</b>
                 {can && action && (
                   <ActButton action={action} busy={busy(action)} onPress={onPress} />
@@ -386,7 +398,7 @@ function Detail({
           })}
           {can && noQuit.length > 0 && (
             <div className="c-why">
-              {t('computers.noQuit', { names: noQuit.map((app) => app.name).join(', ') })}
+              {t('computers.noQuit', { names: noQuit.map(appName).join(', ') })}
             </div>
           )}
           {can && (u.runners ?? []).length > 0 && (
@@ -415,7 +427,11 @@ function Detail({
         </div>
         <div>
           <div className="c-sec">&nbsp;</div>
-          <Line label={t('panel.memory')} value={`${gb(u.memoryUsed)} / ${gb(u.memoryTotal)}`} />
+          {/* Why: 아랍어처럼 오른쪽에서 읽는 화면에서 「쓴 양 / 전체」가 뒤집히지 않게 패널처럼 왼쪽→오른쪽으로 묶는다. */}
+          <Line
+            label={t('panel.memory')}
+            value={`\u2066${gb(u.memoryUsed)} / ${gb(u.memoryTotal)}\u2069`}
+          />
           <Line
             label={t('panel.disk')}
             value={`${gb(u.diskTotal - u.diskUsed)} ${t('computers.free')}`}
@@ -569,6 +585,7 @@ export default function Computers() {
           <AccountButton
             lang={locale}
             account={state.email}
+            nickname={state.nickname}
             line={<AccountLine state={state} others={cards.filter((c) => !c.self)} />}
             items={
               state.status === 'elsewhere'

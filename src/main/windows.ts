@@ -5,6 +5,8 @@ import { t } from './i18n'
 import type { SettingsTab } from '../preload/api'
 import { createUpdateWindow } from './runners/update-window'
 
+import { accountMenuBounds } from './runners/account-menu-bounds'
+
 export const PANEL_WIDTH = 300
 const UPDATE_WIDTH = 400
 /** Space between the menu bar (or taskbar) and the panel. */
@@ -64,6 +66,27 @@ function solidWindow(): string {
   return nativeTheme.shouldUseDarkColors ? '#0a0a0a' : '#ffffff'
 }
 
+/** 창 안을 그리는 프로세스(renderer)가 꺼지면 같은 페이지를 다시 불러온다.
+ *  Why: 메뉴 막대 창은 앱을 켤 때 한 번만 만들고 숨겼다 보였다만 해서, renderer 가 한 번 꺼지면 앱을 다시 켤 때까지 빈 창이 된다.
+ *  계속 꺼지는 페이지를 끝없이 다시 부르지 않게 1분에 세 번까지만 다시 부른다. */
+function reloadWhenGone(window: BrowserWindow, page: 'panel' | 'settings', query = ''): void {
+  const recent: number[] = []
+  window.webContents.on('render-process-gone', (_event, details) => {
+    if (details.reason === 'clean-exit' || window.isDestroyed()) {
+      return
+    }
+    const now = Date.now()
+    while (recent.length > 0 && now - recent[0] > 60_000) {
+      recent.shift()
+    }
+    if (recent.length >= 3) {
+      return
+    }
+    recent.push(now)
+    load(window, page, query)
+  })
+}
+
 export function createPanel(): BrowserWindow {
   const panel = new BrowserWindow({
     width: PANEL_WIDTH,
@@ -90,13 +113,15 @@ export function createPanel(): BrowserWindow {
     visibleOnFullScreen: true,
     skipTransformProcessType: true
   })
+  reloadWhenGone(panel, 'panel')
   load(panel, 'panel')
   return panel
 }
 
 /** Puts the panel just under the tray icon (above it on Windows), kept inside the screen the icon is on. */
-export function placeUnderTray(panel: BrowserWindow, tray: Tray | null): void {
-  const [width, height] = panel.getSize()
+export function placeUnderTray(panel: BrowserWindow, tray: Tray | null, expanded = false) {
+  const [, height] = panel.getSize()
+  const width = PANEL_WIDTH
   const icon = tray && !tray.isDestroyed() ? tray.getBounds() : null
   // Why: Linux trays do not report where the icon is, so the panel goes to the top-right corner there.
   const anchor = icon && icon.width > 0 ? icon : null
@@ -115,8 +140,20 @@ export function placeUnderTray(panel: BrowserWindow, tray: Tray | null): void {
   }
   x = Math.min(Math.max(x, area.x + GAP), area.x + area.width - width - GAP)
   y = Math.min(Math.max(y, area.y), area.y + area.height - height)
-  panel.setPosition(x, y, false)
+  const normal = { x, y, width, height }
+  const layout = expanded ? accountMenuBounds(normal, area) : null
+  panel.setBounds(layout?.bounds ?? normal, false)
+  return layout
 }
+
+/** 시험 촬영 전용: `RUNNERS_TEST_SIZE=1440x900` 이면 설정 · 모든 컴퓨터 창을 그 크기로 찍는다.
+ *  Why: Mac App Store 사진은 2880x1800(1440x900 의 2배) 같은 정해진 크기만 받는다. */
+const STORE_SIZE = ((): { width: number; height: number } | null => {
+  const match = TEST_SHOTS
+    ? /^(\d+)x(\d+)$/.exec(process.env.RUNNERS_TEST_SIZE?.trim() ?? '')
+    : null
+  return match ? { width: Number(match[1]), height: Number(match[2]) } : null
+})()
 
 let settings: BrowserWindow | null = null
 // Why: the Computers tab needs room for its cards and the chosen computer's two columns, so wider than Split's 656.
@@ -131,10 +168,11 @@ export function hiddenPage(
   query: string,
   height?: number
 ): BrowserWindow {
+  const store = page === 'panel' ? null : STORE_SIZE
   const window = new BrowserWindow({
-    width: page === 'panel' ? PANEL_WIDTH : SETTINGS_WIDTH,
+    width: store?.width ?? (page === 'panel' ? PANEL_WIDTH : SETTINGS_WIDTH),
     // Why: taller than the real window, so no language's last box is cut; the picture is trimmed afterwards.
-    height: height ?? (page === 'panel' ? 360 : SETTINGS_HEIGHT + 400),
+    height: store?.height ?? height ?? (page === 'panel' ? 360 : SETTINGS_HEIGHT + 400),
     useContentSize: true,
     show: false,
     frame: page === 'computers',
@@ -145,6 +183,11 @@ export function hiddenPage(
   const url = process.env.ELECTRON_RENDERER_URL
   if (url) {
     void window.loadURL(`${url}?${devQuery(query)}#${page}`)
+  } else {
+    void window.loadFile(join(__dirname, '../renderer/index.html'), {
+      hash: page,
+      search: devQuery(query)
+    })
   }
   return window
 }
@@ -192,6 +235,7 @@ export function showSettings(tab: SettingsTab | undefined, onOpen: (open: boolea
     settings = null
     onOpen(false)
   })
+  reloadWhenGone(settings, 'settings', tab ? `tab=${tab}` : '')
   load(settings, 'settings', tab ? `tab=${tab}` : '')
 }
 
