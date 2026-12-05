@@ -37,6 +37,8 @@
   "time.minutes": "{{m}} dk",
   "time.hours": "{{h}} sa {{m}} dk",
   "time.days": "{{d}} g {{h}} sa",
+  "time.hoursOnly": "{{h}} sa",
+  "time.daysOnly": "{{d}} g",
   "notice.memory.title": "Bellek yetersiz olduğu için yavaşladı",
   "notice.cpu.title": "CPU bir dakikadan uzun süredir meşgul olduğu için yavaşladı",
   "notice.heat.title": "Yavaş: Mac'iniz ısındı ve macOS onu yavaşlatıyor",

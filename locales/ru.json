@@ -37,6 +37,8 @@
   "time.minutes": "{{m}} мин",
   "time.hours": "{{h}} ч {{m}} мин",
   "time.days": "{{d}} д {{h}} ч",
+  "time.hoursOnly": "{{h}} ч",
+  "time.daysOnly": "{{d}} д",
   "notice.memory.title": "Медленно: не хватает памяти",
   "notice.cpu.title": "Медленно: CPU занят больше минуты",
   "notice.heat.title": "Медленно: Mac перегрелся, и macOS его замедляет",

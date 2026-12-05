@@ -37,6 +37,8 @@
   "time.minutes": "{{m}}分",
   "time.hours": "{{h}}時間{{m}}分",
   "time.days": "{{d}}日{{h}}時間",
+  "time.hoursOnly": "{{h}}時間",
+  "time.daysOnly": "{{d}}日",
   "notice.memory.title": "メモリが不足して動作が遅くなっています",
   "notice.cpu.title": "CPUの高負荷が1分以上続き、動作が遅くなっています",
   "notice.heat.title": "Macが熱くなり、動作が遅くなっています",

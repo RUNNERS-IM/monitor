@@ -37,6 +37,8 @@
   "time.minutes": "{{m}} 分鐘",
   "time.hours": "{{h}} 小時 {{m}} 分鐘",
   "time.days": "{{d}} 天 {{h}} 小時",
+  "time.hoursOnly": "{{h}} 小時",
+  "time.daysOnly": "{{d}} 天",
   "notice.memory.title": "記憶體不足，執行變慢",
   "notice.cpu.title": "CPU 忙碌超過 1 分鐘，執行變慢",
   "notice.heat.title": "Mac 過熱，速度變慢了",
