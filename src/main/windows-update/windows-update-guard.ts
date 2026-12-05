@@ -44,7 +44,9 @@ export function guardWindowsUpdater(
     publicKeys: readonly string[]
   }
 ): void {
-  if (guarded.has(updater)) return
+  if (guarded.has(updater)) {
+    return
+  }
   const hooks = updater as NsisHooks
   const { app, arch, channel, publicKeys } = options
   const executeDownload = hooks.executeDownload.bind(hooks)
@@ -56,7 +58,9 @@ export function guardWindowsUpdater(
   hooks.disableWebInstaller = true
   hooks.verifyUpdateCodeSignature = async (_publishers, file) => {
     try {
-      if (!pending) throw invalidSignature()
+      if (!pending) {
+        throw invalidSignature()
+      }
       verifyWindowsInstaller(file, pending)
       return null
     } catch {
@@ -88,7 +92,9 @@ export function guardWindowsUpdater(
       return await executeDownload({
         ...download,
         task: async (file, settings, packageFile, cleanup) => {
-          if (packageFile) throw invalidSignature()
+          if (packageFile) {
+            throw invalidSignature()
+          }
           const result = await download.task(file, settings, packageFile, cleanup)
           // publisherName이 없는 설치판은 electron-updater가 이 훅을 부르지 않는다.
           if (await hooks.verifyUpdateCodeSignature([], file)) {

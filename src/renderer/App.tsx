@@ -1,7 +1,9 @@
 // The tray panel, laid out like Split's macOS menu (runners-menu.css, copied from runners-app-kit/desktop): a heading line with the computer's name,
 // the five summary rows (each opens its details in a box below it), "why it is slow" on top while the computer is
 // slow, then the menu commands. It is the one menu people use; the right-click native menu holds the same commands.
-import { useEffect, useRef, useState } from 'react'
+import { LogOut as AccountLogOut, Settings as AccountSettings } from 'lucide-react'
+import type { CSSProperties } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ChevronDown,
   ChevronRight,
@@ -22,9 +24,9 @@ import { locale, t } from './i18n'
 import * as native from './native'
 import { platform } from './os'
 import type { AccountState, CleanupKind, MenuCommand, Peer, QuitReport } from './native'
-import { RunnersMark } from './runners-account/runners-account'
 import { MenuHead } from './runners-account/runners-menu'
-import panda from './runners-account/assets/panda/face.webp'
+import { MenuAccountRow, type MenuAccountState } from './runners-account/runners-menu-account'
+import type { MenuAccountLocale } from './runners-account/runners-menu-account-text'
 import './runners-account/runners-account.css'
 import type { AppUse, Cleanup, Pressure, QuitKind, Snapshot, Suggestion } from './types'
 import './runners-account/runners-menu.css'
@@ -201,60 +203,70 @@ function SummaryRow({
   )
 }
 
-/** The panel's top line: the RUNNERS account. Signed out, it opens Settings' Computers tab with the sign-in sheet;
- *  signed in, it shows the nickname (or the email) with the badge and how the connection stands, and opens the same window
- *  (shared decision 2026-11-05 "네 앱 계정 · 연결 통일" 2A: one way in, the same look in the four apps). */
-function AccountRow() {
+function AccountRow({
+  open,
+  side,
+  toggle
+}: {
+  open: boolean
+  side?: 'left' | 'right'
+  toggle: (open: boolean) => void
+}) {
   const [state, setState] = useState<AccountState | null>(null)
-  useEffect(() => {
-    void native.account().then(setState)
-    return native.onAccount(setState)
+  const [failed, setFailed] = useState(false)
+  const read = useCallback(() => {
+    setFailed(false)
+    void native.account().then(setState, () => setFailed(true))
   }, [])
-  if (!state) {
-    return null
-  }
-  if (!state.email) {
-    return (
-      <button
-        type="button"
-        className="rm-item summary-row account-row"
-        onClick={() => void native.openComputers(true)}
-      >
-        <span className="account-mark" aria-hidden>
-          <RunnersMark size={16} />
-        </span>
-        <span className="rm-label">{t('account.signInLine')}</span>
-        <span className="rm-trailing">
-          <ChevronRight size={12} strokeWidth={ICON_STROKE} className="chevron" aria-hidden />
-        </span>
-      </button>
-    )
-  }
-  const status =
-    state.status === 'connected'
-      ? null
-      : t(`account.status.${state.status === 'elsewhere' ? 'elsewhere' : 'connecting'}`)
+  useEffect(() => {
+    read()
+    const stopAccount = native.onAccount((next) => {
+      setFailed(false)
+      setState(next)
+    })
+    const stopShown = native.onShown(read)
+    return () => {
+      stopAccount()
+      stopShown()
+    }
+  }, [read])
+  const account: MenuAccountState = failed
+    ? { status: 'failed' }
+    : !state
+      ? { status: 'checking' }
+      : !state.email
+        ? { status: 'signed-out' }
+        : {
+            status: 'signed-in',
+            email: state.email,
+            nickname: state.nickname ?? undefined,
+            sharedLogin: state.sharedLogin
+          }
   return (
-    <button
-      type="button"
-      className="rm-item summary-row account-row"
-      onClick={() => void native.openComputers()}
-    >
-      <span className="ra-badge account-badge" aria-hidden>
-        <img src={panda} alt="" draggable={false} />
-      </span>
-      <span className="rm-label">{state.nickname ?? state.email}</span>
-      <span className="rm-trailing">
-        {status && (
-          <span className={`value ${state.status === 'elsewhere' ? 'rm-high' : ''}`}>{status}</span>
-        )}
-        <ChevronRight size={12} strokeWidth={ICON_STROKE} className="chevron" aria-hidden />
-      </span>
-    </button>
+    <MenuAccountRow
+      state={account}
+      locale={locale as MenuAccountLocale}
+      open={open}
+      side={side}
+      onOpenChange={toggle}
+      onSignIn={() => void native.openComputers(true)}
+      onRetry={read}
+      onSettings={() => void native.openAccountSettings()}
+      onSignOut={() => void native.signOut().then(read, () => setFailed(true))}
+      trailing={
+        state?.email &&
+        state.status !== 'connected' && (
+          <span className={`value ${state.status === 'elsewhere' ? 'rm-high' : ''}`}>
+            {t(`account.status.${state.status === 'elsewhere' ? 'elsewhere' : 'connecting'}`)}
+          </span>
+        )
+      }
+      settingsIcon={<AccountSettings size={16} aria-hidden />}
+      signOutIcon={<AccountLogOut size={16} aria-hidden />}
+    />
   )
 }
 
-/** One line for the account's other computers: the slow ones by name, or that all are fine. Opens the window. */
 function OthersRow({ peers }: { peers: Peer[] }) {
   const slow = peers
     .filter((p) => p.usage && (p.usage.slowMemory || p.usage.slowCpu || p.usage.slowHeat))
@@ -734,10 +746,29 @@ function App() {
       : null
   const [open, setOpen] = useState<Section | null>(debugOpen)
   const panelRef = useRef<HTMLElement>(null)
+  const revision = useRef(0)
+  const [accountMenu, setAccountMenu] =
+    useState<Awaited<ReturnType<typeof native.accountMenu>>>(null)
+  const toggleAccountMenu = useCallback((expand: boolean) => {
+    const request = ++revision.current
+    void native.accountMenu(expand).then((result) => {
+      if (request === revision.current) {
+        setAccountMenu(result)
+      }
+    })
+  }, [])
   useFitWindow(panelRef)
   // Why: every open starts folded, so the panel stays short (shared decision 2026-11-02 "[MONITOR] 패널 나누기" 1A);
   // the reason a computer is slow shows in the heading badge and "Worth doing now" instead.
-  useEffect(() => native.onShown(() => setOpen(debugOpen)), [debugOpen])
+  useEffect(
+    () =>
+      native.onShown(() => {
+        revision.current++
+        setAccountMenu(null)
+        setOpen(debugOpen)
+      }),
+    [debugOpen]
+  )
   const others = usePolling<Peer[]>(native.peers, PEERS_REFRESH_MS, shown)
 
   if (!snap) {
@@ -800,8 +831,20 @@ function App() {
   const diskTone = level(disk)
 
   return (
-    <main ref={panelRef} className="panel">
-      <AccountRow />
+    <main
+      ref={panelRef}
+      className="panel"
+      data-account-expanded={accountMenu ? '' : undefined}
+      style={
+        accountMenu
+          ? ({
+              marginLeft: accountMenu.offset,
+              '--rm-account-submenu-width': `${accountMenu.submenuWidth}px`
+            } as CSSProperties)
+          : undefined
+      }
+    >
+      <AccountRow open={!!accountMenu} side={accountMenu?.side} toggle={toggleAccountMenu} />
       <div className="rm-separator" />
       <MenuHead
         name={snap.host}

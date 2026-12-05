@@ -19,7 +19,12 @@ let made: Updates | null = null
 // Why: autoUpdater 는 처음 읽을 때 만들어진다. 앱이 준비되기 전, 파일을 불러오는 때에 만들지 않는다.
 function updates(): Updates {
   if (process.platform === 'win32' && app.isPackaged) {
-    guardWindowsUpdater(autoUpdater, { app: 'im.runners.monitor', channel: 'stable', arch: process.arch, publicKeys: windowsUpdateKeys })
+    guardWindowsUpdater(autoUpdater, {
+      app: 'im.runners.monitor',
+      channel: 'stable',
+      arch: process.arch,
+      publicKeys: windowsUpdateKeys
+    })
   }
   made ??= createUpdates({
     isPackaged: app.isPackaged,

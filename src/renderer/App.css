@@ -372,3 +372,14 @@ body,
 .account-row .account-mark .ra-mark {
   margin-bottom: 0;
 }
+
+.panel[data-account-expanded] {
+  width: 300px;
+  box-sizing: border-box;
+  background: var(--r-raised);
+  border-radius: var(--rm-radius);
+}
+
+html[data-translucent='false'] body:has(.panel[data-account-expanded]) {
+  background: transparent;
+}

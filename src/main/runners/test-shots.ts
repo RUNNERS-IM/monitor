@@ -126,6 +126,8 @@ export type TestShotPass = {
   wants: (scope: TestShotScope) => boolean
   /** 찍어 저장한다. 고르지 않은 범위면 찍지 않고 null. */
   shot: (window: ShotWindow, scope: TestShotScope, screen: string) => Promise<string | null>
+  /** 화면을 띄우지 못하면 사진 없이 실패를 기록한다. */
+  fail: (scope: TestShotScope, screen: string, reason: string) => void
   /** 사진으로 안 보이는 것(숫자 · 상태)을 shots.json 의 notes 에 남긴다. */
   note: (line: string) => void
   wait: (ms: number) => Promise<void>
@@ -154,6 +156,7 @@ export async function runTestShots(options: TestShotsOptions) {
   const write = options.writeFile ?? writeFileSync
   const version = app.getVersion()
   const shots: TestShotRecord[] = []
+  const failures: (Omit<TestShotRecord, 'file'> & { reason: string })[] = []
   const notes: string[] = [...config.warnings]
   let error: string | null = null
   mkdirSync(config.dir, { recursive: true })
@@ -176,6 +179,12 @@ export async function runTestShots(options: TestShotsOptions) {
           wants,
           note: (line) => notes.push(`[${lang} ${theme}] ${line}`),
           wait: pause,
+          fail(scope, screen, reason) {
+            index += 1
+            if (wants(scope)) {
+              failures.push({ scope, screen, lang, theme, version, reason })
+            }
+          },
           async shot(window, scope, screen) {
             index += 1
             if (!wants(scope)) {
@@ -194,7 +203,15 @@ export async function runTestShots(options: TestShotsOptions) {
     error = (caught as Error)?.stack ?? String(caught)
   } finally {
     nativeTheme.themeSource = 'system'
-    const list = { version, langs: config.langs, scopes: config.scopes, shots, notes, error }
+    const list = {
+      version,
+      langs: config.langs,
+      scopes: config.scopes,
+      shots,
+      failures,
+      notes,
+      error
+    }
     write(join(config.dir, 'shots.json'), `${JSON.stringify(list, null, 2)}\n`)
     app.quit()
   }
