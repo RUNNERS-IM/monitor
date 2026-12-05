@@ -11,11 +11,12 @@ export function formatDuration(secs: number): string {
   const m = Math.floor(secs / 60) % 60
   const h = Math.floor(secs / 3600) % 24
   const d = Math.floor(secs / 86400)
+  // Why: 「18시간 0분째」처럼 0 을 붙이면 읽기만 길어져, 0 인 뒤 단위는 뺀다.
   if (d > 0) {
-    return t('time.days', { d, h })
+    return h > 0 ? t('time.days', { d, h }) : t('time.daysOnly', { d })
   }
   if (h > 0) {
-    return t('time.hours', { h, m })
+    return m > 0 ? t('time.hours', { h, m }) : t('time.hoursOnly', { h })
   }
   return t('time.minutes', { m })
 }

@@ -37,6 +37,8 @@
   "time.minutes": "{{m}}분",
   "time.hours": "{{h}}시간 {{m}}분",
   "time.days": "{{d}}일 {{h}}시간",
+  "time.hoursOnly": "{{h}}시간",
+  "time.daysOnly": "{{d}}일",
   "notice.memory.title": "메모리가 모자라서 느려졌습니다",
   "notice.cpu.title": "CPU가 1분 넘게 바빠서 느려졌습니다",
   "notice.heat.title": "컴퓨터가 뜨거워져 느려졌습니다",

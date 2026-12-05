@@ -37,6 +37,8 @@
   "time.minutes": "{{m}} นาที",
   "time.hours": "{{h}} ชม. {{m}} นาที",
   "time.days": "{{d}} วัน {{h}} ชม.",
+  "time.hoursOnly": "{{h}} ชม.",
+  "time.daysOnly": "{{d}} วัน",
   "notice.memory.title": "เครื่องช้าเพราะหน่วยความจำไม่พอ",
   "notice.cpu.title": "เครื่องช้าเพราะ CPU ทำงานหนักนานกว่า 1 นาที",
   "notice.heat.title": "ช้า: Mac ร้อนเกินไปและ macOS กำลังลดความเร็ว",

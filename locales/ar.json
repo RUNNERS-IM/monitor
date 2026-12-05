@@ -37,6 +37,8 @@
   "time.minutes": "{{m}} د",
   "time.hours": "{{h}} س {{m}} د",
   "time.days": "{{d}} ي {{h}} س",
+  "time.hoursOnly": "{{h}} س",
+  "time.daysOnly": "{{d}} ي",
   "notice.memory.title": "بطء: الذاكرة توشك على النفاد",
   "notice.cpu.title": "بطء: CPU مشغول منذ أكثر من دقيقة",
   "notice.heat.title": "بطيء: جهاز Mac ساخن ويبطئه macOS",

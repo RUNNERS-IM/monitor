@@ -37,6 +37,8 @@
   "time.minutes": "{{m}} मिनट",
   "time.hours": "{{h}} घं॰ {{m}} मिनट",
   "time.days": "{{d}} दिन {{h}} घं॰",
+  "time.hoursOnly": "{{h}} घं॰",
+  "time.daysOnly": "{{d}} दिन",
   "notice.memory.title": "धीमा: मेमोरी कम पड़ रही है",
   "notice.cpu.title": "धीमा: CPU एक मिनट से ज़्यादा समय से व्यस्त है",
   "notice.heat.title": "धीमा: आपका Mac गर्म है और macOS उसे धीमा कर रहा है",

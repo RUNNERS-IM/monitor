@@ -37,6 +37,8 @@
   "time.minutes": "{{m}} min",
   "time.hours": "{{h}} u {{m}} min",
   "time.days": "{{d}} d {{h}} u",
+  "time.hoursOnly": "{{h}} u",
+  "time.daysOnly": "{{d}} d",
   "notice.memory.title": "Traag: het geheugen raakt op",
   "notice.cpu.title": "Traag: de CPU is al meer dan een minuut druk",
   "notice.heat.title": "Traag: je Mac is heet en macOS remt hem af",

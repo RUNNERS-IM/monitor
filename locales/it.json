@@ -37,6 +37,8 @@
   "time.minutes": "{{m}} min",
   "time.hours": "{{h}} h {{m}} min",
   "time.days": "{{d}} g {{h}} h",
+  "time.hoursOnly": "{{h}} h",
+  "time.daysOnly": "{{d}} g",
   "notice.memory.title": "Rallentamento: memoria insufficiente",
   "notice.cpu.title": "Rallentamento: CPU occupata da oltre un minuto",
   "notice.heat.title": "Lento: il Mac è caldo e macOS lo sta rallentando",

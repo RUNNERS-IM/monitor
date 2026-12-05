@@ -37,6 +37,8 @@
   "time.minutes": "{{m}} Min.",
   "time.hours": "{{h}} Std. {{m}} Min.",
   "time.days": "{{d}} T. {{h}} Std.",
+  "time.hoursOnly": "{{h}} Std.",
+  "time.daysOnly": "{{d}} T.",
   "notice.memory.title": "Langsam: Arbeitsspeicher wird knapp",
   "notice.cpu.title": "Langsam: CPU seit über einer Minute ausgelastet",
   "notice.heat.title": "Langsam: Dein Mac ist heiß und wird gedrosselt",

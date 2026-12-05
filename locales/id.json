@@ -37,6 +37,8 @@
   "time.minutes": "{{m}} mnt",
   "time.hours": "{{h}} jam {{m}} mnt",
   "time.days": "{{d}} hari {{h}} jam",
+  "time.hoursOnly": "{{h}} jam",
+  "time.daysOnly": "{{d}} hari",
   "notice.memory.title": "Lambat: memori hampir habis",
   "notice.cpu.title": "Lambat: CPU sibuk lebih dari satu menit",
   "notice.heat.title": "Lambat: Mac Anda panas dan macOS memperlambatnya",

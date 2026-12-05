@@ -37,6 +37,8 @@
   "time.minutes": "{{m}} min",
   "time.hours": "{{h}} godz. {{m}} min",
   "time.days": "{{d}} d. {{h}} godz.",
+  "time.hoursOnly": "{{h}} godz.",
+  "time.daysOnly": "{{d}} d.",
   "notice.memory.title": "Spowolnienie: brakuje pamięci",
   "notice.cpu.title": "Spowolnienie: CPU jest zajęty od ponad minuty",
   "notice.heat.title": "Wolno: Mac jest gorący i macOS go spowalnia",

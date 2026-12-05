@@ -37,6 +37,8 @@
   "time.minutes": "{{m}} min",
   "time.hours": "{{h}} t {{m}} min",
   "time.days": "{{d}} pv {{h}} t",
+  "time.hoursOnly": "{{h}} t",
+  "time.daysOnly": "{{d}} pv",
   "notice.memory.title": "Hidas: muisti on loppumassa",
   "notice.cpu.title": "Hidas: CPU on ollut kiireinen yli minuutin",
   "notice.heat.title": "Hidas: Mac on kuuma ja macOS hidastaa sitä",

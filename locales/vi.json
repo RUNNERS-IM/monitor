@@ -37,6 +37,8 @@
   "time.minutes": "{{m}} phút",
   "time.hours": "{{h}} giờ {{m}} phút",
   "time.days": "{{d}} ngày {{h}} giờ",
+  "time.hoursOnly": "{{h}} giờ",
+  "time.daysOnly": "{{d}} ngày",
   "notice.memory.title": "Máy chậm vì thiếu bộ nhớ",
   "notice.cpu.title": "Máy chậm vì CPU bận hơn 1 phút",
   "notice.heat.title": "Chậm: Mac đang nóng và macOS đang giảm tốc",
