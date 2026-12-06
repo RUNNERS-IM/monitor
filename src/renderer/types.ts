@@ -39,14 +39,6 @@ export type ClaudeSession = {
   busy: boolean
   human: boolean
 }
-export type Runner = {
-  name: string
-  busy: boolean
-  pausedUntil: number | null
-  /** Turned off in launchd on this computer, so it never runs here. */
-  off?: boolean
-}
-
 export type Snapshot = {
   host: string
   os: string
@@ -74,7 +66,6 @@ export type Snapshot = {
   topMemory: AppUse[]
   claudeSessions: ClaudeSession[]
   heavyJob: { name: string; command: string; runningSecs: number } | null
-  runners: Runner[]
   /** What to quit or empty now; added by the app, empty when nothing is worth doing. */
   suggestions: Suggestion[]
   /** The menu-bar icon's level, held for a minute like slowMemory and slowCpu, so the badge matches the icon. */

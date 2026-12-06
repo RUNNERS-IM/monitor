@@ -55,8 +55,6 @@ export const cleanup = () => api().cleanup() as Promise<Cleanup | null>
 export const cleanupOpened = () => api().cleanupOpened()
 export const quitApp = (name: string) => api().quitApp(name)
 export const emptyCleanup = (kind: CleanupKind) => api().emptyCleanup(kind)
-export const pauseRunner = (name: string) => api().pauseRunner(name)
-export const resumeRunner = (name: string) => api().resumeRunner(name)
 export const peers = () => api().peers()
 export const selfUsage = () => api().selfUsage()
 export const computerCommand = (

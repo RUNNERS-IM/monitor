@@ -11,13 +11,7 @@ const RELAY_URL =
   (!app.isPackaged && process.env.MONITOR_RELAY_URL) || 'wss://server.system.runners.im/api/relay'
 /** 다른 컴퓨터가 보낼 수 있는 명령: 휴대폰과 같다. 보내는 쪽 창에서 사용자에게 먼저 묻는다(2026-11-07 결정 1A).
  *  저쪽 화면에는 아무것도 띄우지 않는다(3B). */
-const HOST_COMMANDS = new Set([
-  'usage.get',
-  'app.quit',
-  'cleanup.empty',
-  'runner.pause',
-  'runner.resume'
-])
+const HOST_COMMANDS = new Set(['usage.get', 'app.quit', 'cleanup.empty'])
 
 /** 화면에 보이는 연결 상태. elsewhere: 다른 연결이 이 컴퓨터 자리를 가져갔거나 토큰이 다른 앱 것이다. 다시 연결을 누를 때까지 멈춘다. */
 export type RelayStatus = 'signedOut' | 'connecting' | 'connected' | 'elsewhere'

@@ -89,7 +89,7 @@ module.exports = {
     category: 'Utility',
     target: ['AppImage', 'deb', 'rpm'],
     maintainer: 'RUNNERS',
-    synopsis: 'CPU, memory, disk, claude sessions and runners in the tray'
+    synopsis: 'CPU, memory, disk and claude sessions in the tray'
   },
   appImage: { artifactName: `monitor-${tag}-linux-x86_64.AppImage` },
   deb: { artifactName: `monitor-${tag}-linux-amd64.deb` },

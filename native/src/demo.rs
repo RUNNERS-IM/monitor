@@ -1,9 +1,9 @@
 //! Debug runs only (the app reads `Sampler.demoSnapshot` only when not packaged): `MONITOR_DEMO=1` swaps this computer's names for made-up ones, so screenshots for the public
-//! homepage show no real session names, runner names, folders or host name. Every number is made up too (a 16 GB Mac
+//! homepage show no real session names, folders or host name. Every number is made up too (a 16 GB Mac
 //! running short on memory, CPU 62 %, disk 71 %), so each screenshot shows the same believable picture.
 
 use crate::cleanup::{Candidate, Cleanup, KindTotal};
-use crate::snapshot::{AppKind, AppUse, ClaudeSession, Pressure, QuitKind, Runner, Snapshot};
+use crate::snapshot::{AppKind, AppUse, ClaudeSession, Pressure, QuitKind, Snapshot};
 
 const GB: u64 = 1024 * 1024 * 1024;
 
@@ -85,16 +85,6 @@ pub fn apply(snap: &mut Snapshot, korean: bool) {
         session(103, names[2], 48, false),
         session(104, names[3], 30, false),
     ];
-    snap.runners = [("runner-1", true), ("runner-2", false)]
-        .iter()
-        .map(|(name, busy)| Runner {
-            name: (*name).into(),
-            busy: *busy,
-            paused_until: None,
-            off: false,
-            dir: Default::default(),
-        })
-        .collect();
     // Why: the heavy-job row comes from heavy-run, an in-house tool other people do not have.
     snap.heavy_job = None;
 }
