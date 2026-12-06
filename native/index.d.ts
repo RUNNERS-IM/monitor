@@ -19,10 +19,6 @@ export declare class Sampler {
    * JSON of `actions::QuitReport` once it has ended or after a few seconds. Never force-kills.
    */
   quitApp(name: string): Promise<string>
-  /** Stops the runner named `name` for an hour; resolves to the Unix time it comes back, as text. */
-  pauseRunner(name: string): Promise<string>
-  /** Starts the paused runner named `name` (its folder under `~/actions-runners`) right away. */
-  resumeRunner(name: string): Promise<string>
 }
 
 /** Bar height on the 24 grid for a usage fraction (0 – 1). */

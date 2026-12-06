@@ -112,27 +112,6 @@ impl Sampler {
             to_json(&actions::quit_app(&app)?)
         })
     }
-
-    /// Stops the runner named `name` for an hour; resolves to the Unix time it comes back, as text.
-    #[napi(ts_return_type = "Promise<string>")]
-    pub fn pause_runner(&self, name: String) -> AsyncTask<Work> {
-        let last = self.last.clone();
-        Work::new(move || {
-            let runner = last
-                .lock()
-                .map_err(|e| e.to_string())?
-                .as_ref()
-                .and_then(|snap| snap.runners.iter().find(|r| r.name == name).cloned())
-                .ok_or_else(|| format!("runner {name} is not running"))?;
-            actions::pause_runner(&runner).map(|until| until.to_string())
-        })
-    }
-
-    /// Starts the paused runner named `name` (its folder under `~/actions-runners`) right away.
-    #[napi(ts_return_type = "Promise<string>")]
-    pub fn resume_runner(&self, name: String) -> AsyncTask<Work> {
-        Work::new(move || actions::resume_runner(&name).map(|()| String::new()))
-    }
 }
 
 /// The bundle id of the app in front (com.apple.Terminal), or null when there is none or this is not a Mac.

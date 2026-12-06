@@ -35,7 +35,7 @@ import {
   type TestShotPass,
   type TestShotScope
 } from './runners/test-shots'
-import { readSettings, writeSettings } from './settings'
+import { forgetOldSettings, readSettings, writeSettings } from './settings'
 import { noteCpu, noteFrontApp, suggestions, type Suggestion } from './suggest'
 import { createTray, showReading, type Level } from './tray'
 import type { AccountState, Emptied, QuitReport, SettingsTab } from '../preload/api'
@@ -155,39 +155,6 @@ let measureNow: (() => void) | null = null
 let measureWanted = false
 let shownAt = 0
 let hiddenByBlurAt = 0
-/** Runners paused from the panel, by name, with the Unix time they come back.
- *  Why: a paused runner has no process, so without this it would simply vanish from the list. */
-const paused = new Map<string, number>(Object.entries(readSettings().pausedRunners ?? {}))
-
-/** Keeps `paused` in settings, dropping pauses whose hour is over. */
-function savePaused(): void {
-  const now = Date.now() / 1000
-  for (const [name, until] of paused) {
-    if (until <= now) {
-      paused.delete(name)
-    }
-  }
-  if (
-    JSON.stringify(readSettings().pausedRunners ?? {}) !==
-    JSON.stringify(Object.fromEntries(paused))
-  ) {
-    writeSettings({ pausedRunners: Object.fromEntries(paused) })
-  }
-}
-
-async function pauseRunner(name: string): Promise<number> {
-  const until = Number(await sampler!.pauseRunner(name))
-  paused.set(name, until)
-  savePaused()
-  return until
-}
-
-async function resumeRunner(name: string): Promise<void> {
-  await sampler!.resumeRunner(name)
-  paused.delete(name)
-  savePaused()
-}
-
 /** When each reason was last read as slow, and since when it has stayed slow (allowing the short gaps above). */
 const slow = {
   lastAt: new Map<Reason, number>(),
@@ -426,7 +393,7 @@ function refreshLinuxMenu(): void {
   tray.setContextMenu(menu)
 }
 
-/** The reading the panel gets: the newest one plus what only the app knows (paused runners). */
+/** The reading the panel gets: the newest one plus the suggestions. */
 function panelSnapshot(): PanelSnapshot | null {
   const base = DEMO ? latestDemo : latest
   if (!base) {
@@ -434,7 +401,6 @@ function panelSnapshot(): PanelSnapshot | null {
   }
   const snap: PanelSnapshot = {
     ...held(base),
-    runners: base.runners.map((r) => ({ ...r })),
     suggestions: suggestions(
       base,
       DEMO ? JSON.parse(native.demoCleanup() ?? 'null') : latestCleanup,
@@ -443,15 +409,6 @@ function panelSnapshot(): PanelSnapshot | null {
     // Why: an older native module's demo reading keeps the real system name; screenshots show the made-up one.
     ...(DEMO ? { os: DEMO_OS } : {})
   }
-  for (const [name, until] of paused) {
-    const runner = snap.runners.find((r) => r.name === name)
-    if (runner) {
-      runner.pausedUntil = until
-    } else {
-      snap.runners.push({ name, busy: false, pausedUntil: until })
-    }
-  }
-  snap.runners.sort((a, b) => a.name.localeCompare(b.name))
   return snap
 }
 
@@ -468,10 +425,6 @@ async function sampleLoop(): Promise<void> {
       const { held: slowNow, level } = heldNow
       noteFrontApp()
       noteCpu(snap)
-      // Why: the phones and the other computers read `paused` too, not only the panel when it opens.
-      if ([...paused.values()].some((until) => until <= Date.now() / 1000)) {
-        savePaused()
-      }
       notifyIfSlow(snap, slowNow, suggestions(snap, latestCleanup))
       latest = snap
       if (DEMO) {
@@ -593,7 +546,6 @@ function usage(from: Snapshot | null = latest, cleanup = latestCleanup): Usage |
     return null
   }
   const snap = held(from) as Snapshot & { level: Level; os?: string; claudeSessions?: unknown[] }
-  const running = snap.runners.filter((r) => !paused.has(r.name) && !r.off)
   return {
     host: snap.host,
     os: DEMO ? DEMO_OS : (snap.os ?? ''),
@@ -610,8 +562,10 @@ function usage(from: Snapshot | null = latest, cleanup = latestCleanup): Usage |
     level: snap.level,
     topMemory: topApps(snap.topMemory),
     claudeSessions: snap.claudeSessions?.length ?? 0,
-    runnersBusy: running.filter((r) => r.busy).length,
-    runnersIdle: running.filter((r) => !r.busy).length,
+    // Why: Monitor no longer shows GitHub runners (2026-12-02 2B), but older Monitors and phone apps still read these two
+    // numbers; zero reads there as a computer without runners instead of an empty value.
+    runnersBusy: 0,
+    runnersIdle: 0,
     cleanable: cleanup?.total ?? null
   }
 }
@@ -623,7 +577,7 @@ async function computerName(): Promise<string> {
 }
 
 /** What the phone app shows for this computer: the same numbers as the Computers tab, plus what can be
- *  emptied by kind and the runners by name, so the phone can offer those commands. */
+ *  emptied by kind, so the phone can offer those commands. */
 function phoneState(from: Snapshot | null = latest, cleanup = latestCleanup): unknown {
   const mine = usage(from, cleanup)
   if (!mine || !from) {
@@ -642,13 +596,7 @@ function phoneState(from: Snapshot | null = latest, cleanup = latestCleanup): un
     suggestions: suggestions(from, cleanup).map((s) =>
       s.action === 'quit' ? { ...s, folder: undefined } : s
     ),
-    cleanupKinds: cleanup?.kinds ?? [],
-    runners: from.runners.map((r) => ({
-      name: r.name,
-      busy: r.busy,
-      off: r.off ?? false,
-      pausedUntil: paused.get(r.name) ?? null
-    }))
+    cleanupKinds: cleanup?.kinds ?? []
   }
 }
 
@@ -661,15 +609,10 @@ async function quitApp(name: string): Promise<QuitReport> {
 const phoneCommands: Record<string, relay.Handler> = {
   'usage.get': async () => phoneState(),
   'app.quit': async (args) => quitApp(String(args.name ?? '')),
-  'cleanup.empty': async (args) => emptyKind(String(args.kind ?? '')),
-  'runner.pause': async (args) => ({ until: await pauseRunner(String(args.name ?? '')) }),
-  'runner.resume': async (args) => {
-    await resumeRunner(String(args.name ?? ''))
-    return {}
-  }
+  'cleanup.empty': async (args) => emptyKind(String(args.kind ?? ''))
 }
 
-const COMPUTER_COMMANDS = new Set(['app.quit', 'cleanup.empty', 'runner.pause', 'runner.resume'])
+const COMPUTER_COMMANDS = new Set(['app.quit', 'cleanup.empty'])
 /** How long the other computer has to say it took a command; the kit then waits on for the result. */
 /** 공통 로그인 창이 원인별로 보여 주는 오류 코드(kit runners-account.tsx 의 SignInProblem). */
 const SIGN_IN_PROBLEMS = ['bad', 'none', 'format', 'exists', 'code', 'many']
@@ -735,12 +678,6 @@ function registerIpc(): void {
   })
   ipcMain.handle('monitor:emptyCleanup', (_event, kind: string) => {
     return emptyCleanup(String(kind))
-  })
-  ipcMain.handle('monitor:pauseRunner', async (_event, name: string) => {
-    await pauseRunner(String(name))
-  })
-  ipcMain.handle('monitor:resumeRunner', (_event, name: string) => {
-    return resumeRunner(String(name))
   })
   // Why: demo names follow the page's language (`?lang=` in screenshot runs), not the app's. Signed out, the demo
   // shows no other computers either, as a real signed-out Monitor does (peerList is empty then).
@@ -1161,6 +1098,7 @@ function openedAgain(): void {
 }
 
 function start(): void {
+  forgetOldSettings()
   // Why: Monitor lives in the tray only, so it should not take a Dock slot on macOS.
   app.dock?.hide()
   // Why: Monitor's pages never need the camera, microphone, location or any other web permission, so every request
