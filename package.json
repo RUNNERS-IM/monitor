@@ -2,7 +2,7 @@
   "name": "monitor",
   "version": "2.6.120501",
   "private": true,
-  "description": "Watch CPU, memory, disk, claude sessions and runners from the menu bar",
+  "description": "Watch CPU, memory, disk and claude sessions from the menu bar",
   "homepage": "https://github.com/RUNNERS-IM/monitor",
   "license": "UNLICENSED",
   "author": "RUNNERS",

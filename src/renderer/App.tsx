@@ -16,7 +16,6 @@ import {
   Settings as SettingsIcon,
   SquareTerminal,
   SquareX,
-  Workflow,
   type LucideIcon
 } from 'lucide-react'
 import { cleanError, formatDuration, formatGb } from './format'
@@ -46,8 +45,6 @@ const ICON_STROKE = 1.5
 const ICON_SIZE = 16
 // Why: apps under this share are noise next to the one actually loading the computer.
 const MIN_TOP_CPU = 1
-// Why: Spotlight indexing shows up as these processes and is a common cause of a slow Mac with big source folders.
-const SPOTLIGHT = /^(mds|mds_stores|mdworker|mdworker_shared)$/i
 
 function percent(used: number, total: number): number {
   return total === 0 ? 0 : (used * 100) / total
@@ -325,10 +322,6 @@ function formatAgo(unixSecs: number): string {
     return words.format(-Math.round(secs / 3600), 'hour')
   }
   return words.format(-Math.round(secs / 86400), 'day')
-}
-
-function formatClock(unixSecs: number): string {
-  return new Date(unixSecs * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 }
 
 // Why: one colour per app in the "who uses it" bar; claude keeps purple so it reads the same every time.
@@ -789,9 +782,6 @@ function App() {
   const memory = percent(snap.memoryUsed, snap.memoryTotal)
   const disk = percent(snap.diskUsed, snap.diskTotal)
   const memoryTone = PRESSURE_LEVEL[snap.memoryPressure]
-  const spotlightBusy = snap.topCpu.some(
-    (app) => SPOTLIGHT.test(app.name) && app.cpuPercent >= MIN_TOP_CPU
-  )
   const cpuBreakdown = cpuParts(snap)
   const memoryBreakdown = memoryParts(snap)
   // Why: a Mac app asks to save first, a dev server ends at once; the note says which the buttons above do.
@@ -803,28 +793,14 @@ function App() {
           {t(kind === 'app' ? 'slow.quitNote' : 'slow.quitNoteProcess')}
         </div>
       ))
-  const working = snap.runners.filter((runner) => !runner.pausedUntil && !runner.off)
-  const idleRunners = working.filter((runner) => !runner.busy).length
-  const busyRunners = working.filter((runner) => runner.busy).length
-  const offRunners = snap.runners.filter((runner) => runner.off).length
   const people = snap.claudeSessions.filter((session) => session.human).length
   const jobs = snap.claudeSessions.length - people
   // Why: one way of counting for the summary, the open box and the memory row's "claude 세션 N개"; parts at zero are left
-  // out, so a Mac with no Claude and no runners shows no jobs row at all.
+  // out, so a Mac with no Claude and no heavy job shows no jobs row at all.
   const workValue = [
     ...(snap.heavyJob ? [t('summary.heavy')] : []),
     ...(people > 0 ? [t('summary.claude', { count: people })] : []),
-    ...(jobs > 0 ? [t('summary.background', { count: jobs })] : []),
-    // Why: 「러너 2 (빌드 1 · 대기 1)」은 영어 · 러시아어 등에서 줄 끝이 잘려 숫자가 안 보였다. 빌드 중인 수만 두고
-    // 대기 수는 펼친 칸의 러너 목록에서 본다.
-    ...(busyRunners > 0
-      ? [t('summary.runnersBusy', { count: busyRunners })]
-      : idleRunners > 0
-        ? [t('summary.runnersIdle', { count: idleRunners })]
-        : []),
-    ...(working.length === 0 && offRunners > 0
-      ? [t('summary.runnersOff', { count: offRunners })]
-      : [])
+    ...(jobs > 0 ? [t('summary.background', { count: jobs })] : [])
   ].join(' · ')
   const status = snap.slowMemory ? 'slowMemory' : snap.slowCpu ? 'slowCpu' : 'slowHeat'
   const cpuTone = level(snap.cpuPercent)
@@ -889,7 +865,6 @@ function App() {
         <Breakdown {...cpuBreakdown} label={t('panel.cpu')} />
         {snap.slowCpu && <div className="rm-note">{t('slow.cpu')}</div>}
         {snap.slowHeat && <div className="rm-note">{t('slow.heat')}</div>}
-        {spotlightBusy && <div className="rm-note">{t('slow.spotlight')}</div>}
         {quitNote(cpuBreakdown.parts)}
       </SummaryRow>
       <SummaryRow
@@ -976,41 +951,6 @@ function App() {
               tone={session.busy ? 'busy' : 'quiet'}
             />
           ))}
-          <div className="group-gap" />
-          <div className="rm-heading heading-icon">
-            <Workflow size={12} strokeWidth={ICON_STROKE} aria-hidden />
-            {t('panel.runner')}
-          </div>
-          {snap.runners.length === 0 && <div className="rm-note">{t('panel.runnerEmpty')}</div>}
-          {snap.runners.map((runner) =>
-            runner.off ? (
-              <Row key={runner.name} text={runner.name} state={t('runner.off')} tone="quiet" />
-            ) : runner.pausedUntil ? (
-              <Row
-                key={runner.name}
-                text={runner.name}
-                state={t('runner.paused', { time: formatClock(runner.pausedUntil) })}
-                tone="quiet"
-                action={{ label: t('runner.resume'), run: () => native.resumeRunner(runner.name) }}
-              />
-            ) : (
-              <Row
-                key={runner.name}
-                text={runner.name}
-                state={t(runner.busy ? 'runner.busy' : 'runner.idle')}
-                tone={runner.busy ? 'busy' : 'quiet'}
-                action={{
-                  label: t('runner.pause'),
-                  // Why: pausing a busy runner cancels its build, so it takes a second press that says so.
-                  confirm: runner.busy ? t('runner.pauseConfirm') : undefined,
-                  run: () => native.pauseRunner(runner.name)
-                }}
-              />
-            )
-          )}
-          {snap.runners.some((runner) => runner.busy && !runner.pausedUntil) && (
-            <div className="rm-note">{t('runner.pauseBusyNote')}</div>
-          )}
         </SummaryRow>
       )}
       <SummaryRow

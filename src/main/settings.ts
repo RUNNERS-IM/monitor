@@ -13,8 +13,8 @@ export type Settings = {
   /** When (Unix ms) the daily update check last reached GitHub. Why: a timer stops while the Mac sleeps, so a laptop kept
    *  closed went days without a check; this lets launch and wake check when a day has passed. */
   updateCheckedAt?: number
-  /** Runners paused from the panel or a phone, by name, with the Unix time (seconds) they come back.
-   *  Why: a restart of Monitor inside the hour would otherwise show the runner as gone instead of paused. */
+  /** 2.6.120501 까지의 판이 남긴 러너 멈춤 기록. 지금은 쓰지 않고 켤 때 지운다(forgetOldSettings).
+   *  Why: 멈춘 러너는 Monitor 와 따로 도는 sh 가 한 시간 뒤 다시 켜므로, 판이 바뀌어도 기록 없이 제때 돌아온다. */
   pausedRunners?: Record<string, number>
   /** Whether the menu-bar icon shows (Settings › General). Missing means shown. */
   showTrayIcon?: boolean
@@ -36,4 +36,11 @@ export function readSettings(): Settings {
 
 export function writeSettings(change: Partial<Settings>): Settings {
   return file().write(change)
+}
+
+/** 옛 판이 남긴, 지금은 쓰지 않는 값을 지운다. 앱을 켤 때 한 번 부른다. */
+export function forgetOldSettings(): void {
+  if (readSettings().pausedRunners !== undefined) {
+    writeSettings({ pausedRunners: undefined })
+  }
 }
