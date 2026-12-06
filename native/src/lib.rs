@@ -9,6 +9,7 @@ mod cleanup;
 mod demo;
 mod extra;
 mod front;
+mod process_groups;
 mod snapshot;
 
 use std::path::Path;

@@ -1,3 +1,4 @@
+import type { ProcessGroup } from '../shared/process-groups'
 // The parts of a reading the main process reads. The full shape is in src/renderer/types.ts, which the panel uses.
 export type Pressure = 'normal' | 'warn' | 'critical'
 
@@ -43,6 +44,7 @@ export type Snapshot = {
   slowHeat?: boolean
   topCpu: AppUse[]
   topMemory: AppUse[]
+  processGroups?: ProcessGroup[] | null
   runners: Runner[]
 }
 

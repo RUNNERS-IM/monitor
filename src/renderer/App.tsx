@@ -1,6 +1,7 @@
 // The tray panel, laid out like Split's macOS menu (runners-menu.css, copied from runners-app-kit/desktop): a heading line with the computer's name,
 // the five summary rows (each opens its details in a box below it), "why it is slow" on top while the computer is
 // slow, then the menu commands. It is the one menu people use; the right-click native menu holds the same commands.
+import { ProcessGroups } from './ProcessGroups'
 import { useEffect, useRef, useState } from 'react'
 import {
   ChevronDown,
@@ -876,6 +877,7 @@ function App() {
           <div className="rm-note">{t('slow.swap', { size: formatGb(snap.swapUsed) })}</div>
         )}
         {quitNote(memoryBreakdown.parts)}
+        <ProcessGroups groups={snap.processGroups} />
       </SummaryRow>
       <SummaryRow
         icon={HardDrive}
