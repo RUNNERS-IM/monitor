@@ -1,9 +1,9 @@
 ## 한국어
 
-- 새 버전을 컴퓨터를 쓰지 않을 때나 Monitor 를 끌 때 저절로 설치합니다. 휴대폰이나 다른 컴퓨터가 이 Mac 을 보는 중이면 미룹니다.
-- 설정 › 일반에서 「업데이트 자동 설치」를 끄면 지금처럼 설치 전에 묻습니다.
+- GitHub 러너 줄과 「1시간 멈춤」 단추를 뺐습니다. 이미 멈춰 둔 러너는 정한 시각에 다시 켜집니다.
+- Spotlight 색인 안내 줄을 뺐습니다. Spotlight 프로세스는 CPU 목록에 다른 앱처럼 그대로 보입니다.
 
 ## English
 
-- New versions now install by themselves while you're away or when you quit Monitor, but wait while a phone or another computer is viewing this Mac.
-- Turn off "Install updates automatically" in Settings › General to be asked first.
+- The GitHub runner row and its "Pause 1 hour" button are gone. A runner you already paused still starts again on time.
+- The Spotlight indexing note is gone. Spotlight processes still show in the CPU list like any other app.
