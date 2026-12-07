@@ -397,6 +397,13 @@ body,
   white-space: normal;
 }
 
+/* Why: 긴 무리 이름(영어 「Development servers」 등)이 말줄임으로 잘려 개수가 사라지지 않게 줄을 바꾼다. */
+.rm-item.process-group-toggle .rm-label {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+}
+
 .process-group-toggle > span + span,
 .process-group-item > bdi + bdi {
   flex: none;

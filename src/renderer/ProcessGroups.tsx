@@ -30,7 +30,10 @@ function Group({ group }: { group: ProcessGroup }) {
         onClick={() => setOpen(!open)}
       >
         <span className="rm-label">
-          {processLabel(group.kind)} <bdi>{number.format(group.count)}</bdi>
+          {processLabel(group.kind)}
+          {/* Why: 이름이 줄을 바꿔도 개수만 홀로 다음 줄로 떨어지지 않게 붙는 띄어쓰기를 쓴다. */}
+          {'\u00a0'}
+          <bdi>{number.format(group.count)}</bdi>
         </span>
         <span>{usage(group)}</span>
         <ChevronDown size={13} aria-hidden style={{ rotate: open ? '180deg' : undefined }} />

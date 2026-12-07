@@ -930,6 +930,24 @@ async function testScenes(pass: TestShotPass): Promise<void> {
       }
     )
   }
+  // 메모리 줄의 프로세스 유형별 사용량: 무리를 모두 펼쳐 세션이 띄운 것 · 주인 끝난 자동 브라우저 · 시스템 프로세스를 한 장에.
+  await take(
+    'menu',
+    '패널-메모리-유형별',
+    () => hiddenPage('panel', '', 1000),
+    2500,
+    async (window) => {
+      await click(window, `document.querySelector('.summary-row:has(.lucide-memory-stick)')`)
+      await pass.wait(600)
+      const opened = (await window.webContents.executeJavaScript(
+        `(()=>{const b=[...document.querySelectorAll('.process-group-toggle')];b.forEach(x=>x.click());return b.length})()`
+      )) as number
+      if (!opened) {
+        pass.note('패널-메모리-유형별: 유형별 목록이 없음')
+      }
+      await pass.wait(900)
+    }
+  )
   // 모든 컴퓨터 창. Why: 데모는 로그인 전이라 앱 끄기 단추가 없어, 끄기를 묻는 칸은 찍지 않는다.
   await take('main', '모든-컴퓨터', () => hiddenPage('settings', 'tab=computers', 720), 4000)
   // 설정 창 탭. 메뉴 막대 아이콘을 끄면 먼저 묻는 칸도 한 화면이다.
