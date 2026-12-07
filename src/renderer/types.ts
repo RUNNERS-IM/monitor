@@ -1,3 +1,4 @@
+import type { ProcessGroup } from '../shared/process-groups'
 // One reading of this computer, as the native module sends it (native/src/snapshot.rs, camelCase JSON).
 import type { CleanupKind } from '../preload/api'
 
@@ -64,6 +65,7 @@ export type Snapshot = {
   memoryHistory: number[]
   topCpu: AppUse[]
   topMemory: AppUse[]
+  processGroups?: ProcessGroup[] | null
   claudeSessions: ClaudeSession[]
   heavyJob: { name: string; command: string; runningSecs: number } | null
   /** What to quit or empty now; added by the app, empty when nothing is worth doing. */

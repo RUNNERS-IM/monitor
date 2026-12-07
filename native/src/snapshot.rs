@@ -2,6 +2,8 @@ use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
+
+use crate::process_groups::{ProcessFact, ProcessGroup, ProcessGroupSampler, ProcessKind};
 use sysinfo::{
     Disks, Pid, Process, ProcessRefreshKind, ProcessesToUpdate, RefreshKind, System, UpdateKind,
 };
@@ -104,6 +106,7 @@ pub struct Snapshot {
     pub top_cpu: Vec<AppUse>,
     pub top_memory: Vec<AppUse>,
     pub claude_sessions: Vec<ClaudeSession>,
+    pub process_groups: Option<Vec<ProcessGroup>>,
     /// The heavy job holding the shared turn (`heavy-run` in claude-config), if any.
     pub heavy_job: Option<HeavyJob>,
 }
@@ -189,6 +192,7 @@ pub struct Sampler {
     cpu_history: VecDeque<f32>,
     memory_history: VecDeque<f32>,
     claude_cpu: HashMap<Pid, VecDeque<f32>>,
+    process_groups: ProcessGroupSampler,
     /// The CPU tick counters (user, system, idle, nice) at the last reading; the share is their difference.
     cpu_ticks: [u64; 4],
 }
@@ -204,6 +208,7 @@ impl Sampler {
             cpu_history: VecDeque::with_capacity(HISTORY_LEN),
             memory_history: VecDeque::with_capacity(HISTORY_LEN),
             claude_cpu: HashMap::new(),
+            process_groups: ProcessGroupSampler::default(),
             cpu_ticks: cpu_ticks(),
         })
     }
@@ -226,7 +231,6 @@ impl Sampler {
 
         let processes = self.system.processes();
         let cores = self.system.cpus().len().max(1) as f32;
-        let (top_cpu, top_memory) = top_apps(processes, cores);
 
         let mut claude_sessions = Vec::new();
         for (pid, process) in processes {
@@ -257,6 +261,8 @@ impl Sampler {
         self.claude_cpu.retain(|pid, _| processes.contains_key(pid));
         claude_sessions.sort_by_key(|s| std::cmp::Reverse(s.running_secs));
 
+        let (top_cpu, top_memory, facts) = top_apps(processes, cores, &claude_sessions);
+        let process_groups = (!facts.is_empty()).then(|| self.process_groups.collect(facts));
         let cpu_percent = self.system.global_cpu_usage();
         let ticks = cpu_ticks();
         let cpu_system_percent = system_share(self.cpu_ticks, ticks).min(cpu_percent);
@@ -301,6 +307,7 @@ impl Sampler {
             top_cpu,
             top_memory,
             claude_sessions,
+            process_groups,
             heavy_job: heavy_job(),
         }
     }
@@ -619,10 +626,54 @@ fn memory_of(_pid: Pid, process: &Process) -> u64 {
     process.memory()
 }
 
-fn top_apps(processes: &HashMap<Pid, Process>, cores: f32) -> (Vec<AppUse>, Vec<AppUse>) {
+fn top_apps(
+    processes: &HashMap<Pid, Process>,
+    cores: f32,
+    sessions: &[ClaudeSession],
+) -> (Vec<AppUse>, Vec<AppUse>, Vec<ProcessFact>) {
+    let session_labels: HashMap<_, _> = sessions
+        .iter()
+        .map(|session| (session.pid, session.name.as_deref().unwrap_or("Claude")))
+        .collect();
+    let mut facts = Vec::with_capacity(processes.len());
     let mut apps: HashMap<String, AppUse> = HashMap::new();
     for (pid, process) in processes {
         let (name, bundle, kind) = app_name(process);
+        let plain = plain_name(process);
+        let chrome =
+            plain.contains("chrome") || plain.contains("chromium") || plain == "headless_shell";
+        let automated = chrome
+            && (process.exe().is_some_and(|path| {
+                let path = path.to_string_lossy().to_ascii_lowercase();
+                path.contains("/ms-playwright/") || path.contains("chrome for testing")
+            }) || process.cmd().iter().any(|arg| {
+                let arg = arg.to_string_lossy();
+                arg == "--headless" || arg.starts_with("--headless=")
+            }));
+        let process_kind = match kind {
+            AppKind::Simulator => ProcessKind::Simulator,
+            AppKind::DevServer => ProcessKind::DevServer,
+            AppKind::Build => ProcessKind::Build,
+            AppKind::App if automated => ProcessKind::Browser,
+            AppKind::App if SYSTEM_PROCESSES.contains(&plain.as_str()) => ProcessKind::System,
+            AppKind::App => ProcessKind::App,
+        };
+        let memory = memory_of(*pid, process);
+        let cpu_percent = process.cpu_usage() / cores;
+        facts.push(ProcessFact {
+            pid: pid.as_u32(),
+            started: process.start_time(),
+            parent: process.parent().map(|pid| pid.as_u32()),
+            name: name.clone(),
+            kind: process_kind,
+            session_name: session_labels
+                .get(&pid.as_u32())
+                .map(|label| (*label).to_owned())
+                .or_else(|| (plain == "codex").then(|| "Codex".to_owned())),
+            memory,
+            cpu_percent,
+            chrome,
+        });
         let entry = apps.entry(name.clone()).or_insert(AppUse {
             name,
             cpu_percent: 0.0,
@@ -638,8 +689,8 @@ fn top_apps(processes: &HashMap<Pid, Process>, cores: f32) -> (Vec<AppUse>, Vec<
             bundle,
         });
         // Why: sysinfo gives percent of one core, while the CPU bar is percent of the whole computer.
-        entry.cpu_percent += process.cpu_usage() / cores;
-        entry.memory += memory_of(*pid, process);
+        entry.cpu_percent += cpu_percent;
+        entry.memory += memory;
         if entry.kind == AppKind::DevServer {
             entry.running_secs = entry.running_secs.max(Some(process.run_time()));
         }
@@ -670,7 +721,7 @@ fn top_apps(processes: &HashMap<Pid, Process>, cores: f32) -> (Vec<AppUse>, Vec<
         app.bundle_id = app.bundle.as_deref().and_then(bundle_id);
         app.quit = quit_kind(app);
     }
-    (by_cpu, by_memory)
+    (by_cpu, by_memory, facts)
 }
 
 #[cfg(target_os = "macos")]
