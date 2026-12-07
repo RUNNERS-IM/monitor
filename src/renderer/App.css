@@ -380,6 +380,63 @@ body,
   margin-bottom: 0;
 }
 
+.process-groups {
+  border-top: 1px solid var(--r-border);
+  margin-top: 7px;
+  padding-top: 4px;
+}
+
+.process-groups h3 {
+  font-weight: 650;
+}
+
+.process-group-toggle {
+  width: 100%;
+  height: auto;
+  min-height: var(--rm-row);
+  white-space: normal;
+}
+
+/* Why: 긴 무리 이름(영어 「Development servers」 등)이 말줄임으로 잘려 개수가 사라지지 않게 줄을 바꾼다. */
+.rm-item.process-group-toggle .rm-label {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+}
+
+.process-group-toggle > span + span,
+.process-group-item > bdi + bdi {
+  flex: none;
+  font-size: 11px;
+  color: var(--r-text-muted);
+  white-space: nowrap;
+}
+
+.process-group-items {
+  display: grid;
+  gap: 4px;
+  list-style: none;
+  padding-inline: 14px;
+}
+
+.process-group-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 5px;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+}
+
+.process-group-item > bdi:first-child {
+  min-width: 0;
+}
+
+.process-group-more {
+  width: 100%;
+  white-space: normal;
+}
+
 .panel[data-account-expanded] {
   width: 300px;
   box-sizing: border-box;
