@@ -640,16 +640,16 @@ fn top_apps(
     for (pid, process) in processes {
         let (name, bundle, kind) = app_name(process);
         let plain = plain_name(process);
-        let chrome = plain.contains("chrome") || plain.contains("chromium") || plain == "headless_shell";
-        let automated = chrome && (
-            process.exe().is_some_and(|path| {
+        let chrome =
+            plain.contains("chrome") || plain.contains("chromium") || plain == "headless_shell";
+        let automated = chrome
+            && (process.exe().is_some_and(|path| {
                 let path = path.to_string_lossy().to_ascii_lowercase();
                 path.contains("/ms-playwright/") || path.contains("chrome for testing")
             }) || process.cmd().iter().any(|arg| {
                 let arg = arg.to_string_lossy();
                 arg == "--headless" || arg.starts_with("--headless=")
-            })
-        );
+            }));
         let process_kind = match kind {
             AppKind::Simulator => ProcessKind::Simulator,
             AppKind::DevServer => ProcessKind::DevServer,

@@ -1,5 +1,5 @@
-use std::collections::{BTreeMap, HashMap};
 use serde::Serialize;
+use std::collections::{BTreeMap, HashMap};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -75,13 +75,16 @@ impl ProcessGroupSampler {
             let session = std::iter::once(fact)
                 .chain(ancestors.iter().copied())
                 .find(|node| node.session_name.is_some());
-            let browser = fact.chrome.then(|| {
-                std::iter::once(fact)
-                    .chain(ancestors.iter().copied())
-                    .take_while(|node| node.chrome)
-                    .filter(|node| node.kind == ProcessKind::Browser)
-                    .last()
-            }).flatten();
+            let browser = fact
+                .chrome
+                .then(|| {
+                    std::iter::once(fact)
+                        .chain(ancestors.iter().copied())
+                        .take_while(|node| node.chrome)
+                        .filter(|node| node.kind == ProcessKind::Browser)
+                        .last()
+                })
+                .flatten();
             let kind = match fact.kind {
                 ProcessKind::Simulator | ProcessKind::DevServer | ProcessKind::Build => fact.kind,
                 _ if browser.is_some() => ProcessKind::Browser,
@@ -92,7 +95,10 @@ impl ProcessGroupSampler {
             let (key, name) = match kind {
                 ProcessKind::Ai => {
                     let owner = session.expect("AI group has a session");
-                    (owner.pid.to_string(), owner.session_name.as_ref().unwrap().clone())
+                    (
+                        owner.pid.to_string(),
+                        owner.session_name.as_ref().unwrap().clone(),
+                    )
                 }
                 ProcessKind::Browser => {
                     let root = browser.expect("browser group has a root");
@@ -100,19 +106,38 @@ impl ProcessGroupSampler {
                 }
                 _ => (fact.name.clone(), fact.name.clone()),
             };
-            let parent_status = browser.filter(|_| kind == ProcessKind::Browser).and_then(|root| {
-                parents.entry(root.pid).or_insert_with(|| self.browser_parent(root, &by_pid)).status
-            });
-            let item = entries.entry((kind, key.clone())).or_insert_with(|| ProcessItem {
-                key: key.clone(), name: name.clone(), memory: 0, cpu_percent: 0.0,
-                parent_status, launched: Vec::new(),
-            });
+            let parent_status = browser
+                .filter(|_| kind == ProcessKind::Browser)
+                .and_then(|root| {
+                    parents
+                        .entry(root.pid)
+                        .or_insert_with(|| self.browser_parent(root, &by_pid))
+                        .status
+                });
+            let item = entries
+                .entry((kind, key.clone()))
+                .or_insert_with(|| ProcessItem {
+                    key: key.clone(),
+                    name: name.clone(),
+                    memory: 0,
+                    cpu_percent: 0.0,
+                    parent_status,
+                    launched: Vec::new(),
+                });
             item.memory += fact.memory;
             item.cpu_percent += fact.cpu_percent;
-            if matches!(kind, ProcessKind::Browser | ProcessKind::Simulator | ProcessKind::DevServer | ProcessKind::Build) {
-                if let Some(owner) = session {
-                    launched.entry(owner.pid).or_default().insert((kind, key), name);
-                }
+            if matches!(
+                kind,
+                ProcessKind::Browser
+                    | ProcessKind::Simulator
+                    | ProcessKind::DevServer
+                    | ProcessKind::Build
+            ) && let Some(owner) = session
+            {
+                launched
+                    .entry(owner.pid)
+                    .or_default()
+                    .insert((kind, key), name);
             }
         }
         self.previous = parents;
@@ -124,7 +149,11 @@ impl ProcessGroupSampler {
         let mut groups = BTreeMap::new();
         for ((kind, _), item) in entries {
             let group = groups.entry(kind).or_insert_with(|| ProcessGroup {
-                kind, count: 0, memory: 0, cpu_percent: 0.0, items: Vec::new(),
+                kind,
+                count: 0,
+                memory: 0,
+                cpu_percent: 0.0,
+                items: Vec::new(),
             });
             group.count += 1;
             group.memory += item.memory;
@@ -133,36 +162,66 @@ impl ProcessGroupSampler {
         }
         let mut result: Vec<_> = groups.into_values().collect();
         for group in &mut result {
-            group.items.sort_by_key(|item| std::cmp::Reverse(item.memory));
+            group
+                .items
+                .sort_by_key(|item| std::cmp::Reverse(item.memory));
         }
         result.sort_by_key(|group| std::cmp::Reverse(group.memory));
         result
     }
 
-    fn browser_parent(&self, root: &ProcessFact, facts: &HashMap<u32, &ProcessFact>) -> BrowserParent {
-        let active_parent = root.parent
+    fn browser_parent(
+        &self,
+        root: &ProcessFact,
+        facts: &HashMap<u32, &ProcessFact>,
+    ) -> BrowserParent {
+        let active_parent = root
+            .parent
             .filter(|&pid| pid > 1 && root.started > 0)
-            .and_then(|pid| facts.get(&pid).filter(|parent| parent.started > 0 && parent.started <= root.started).map(|parent| (pid, parent.started)));
-        let previous = self.previous.get(&root.pid).filter(|prior| prior.started == root.started);
-        let original_parent = active_parent.or_else(|| previous.and_then(|prior| prior.original_parent));
+            .and_then(|pid| {
+                facts
+                    .get(&pid)
+                    .filter(|parent| parent.started > 0 && parent.started <= root.started)
+                    .map(|parent| (pid, parent.started))
+            });
+        let previous = self
+            .previous
+            .get(&root.pid)
+            .filter(|prior| prior.started == root.started);
+        let original_parent =
+            active_parent.or_else(|| previous.and_then(|prior| prior.original_parent));
         let status = if active_parent.is_some() {
             None
-        } else if root.parent == Some(1) && original_parent.is_some_and(|(pid, started)| {
-            facts.get(&pid).is_none_or(|node| node.started != started)
-        }) {
+        } else if root.parent == Some(1)
+            && original_parent.is_some_and(|(pid, started)| {
+                facts.get(&pid).is_none_or(|node| node.started != started)
+            })
+        {
             Some(ParentStatus::Ended)
         } else {
             Some(ParentStatus::Unknown)
         };
-        BrowserParent { started: root.started, original_parent, status }
+        BrowserParent {
+            started: root.started,
+            original_parent,
+            status,
+        }
     }
 }
 
-fn ancestors<'a>(fact: &'a ProcessFact, facts: &HashMap<u32, &'a ProcessFact>) -> Vec<&'a ProcessFact> {
+fn ancestors<'a>(
+    fact: &'a ProcessFact,
+    facts: &HashMap<u32, &'a ProcessFact>,
+) -> Vec<&'a ProcessFact> {
     let mut chain = Vec::new();
     let mut parent = fact.parent;
     while let Some(node) = parent.and_then(|pid| facts.get(&pid)).copied() {
-        if chain.len() == 128 || node.pid == fact.pid || chain.iter().any(|prior: &&ProcessFact| prior.pid == node.pid) {
+        if chain.len() == 128
+            || node.pid == fact.pid
+            || chain
+                .iter()
+                .any(|prior: &&ProcessFact| prior.pid == node.pid)
+        {
             break;
         }
         chain.push(node);
