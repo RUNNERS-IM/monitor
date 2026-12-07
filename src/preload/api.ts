@@ -25,6 +25,7 @@ export type AccountState = {
   /** Whether the nickname was set by hand. Settings leaves the field empty when it was not. */
   custom: boolean
   status: 'signedOut' | 'connecting' | 'connected' | 'elsewhere'
+  sharedLogin?: boolean
 }
 
 /** `canHideIcon`: only macOS offers to hide the menu-bar icon, since its hint and question speak of the Mac. */
@@ -89,13 +90,13 @@ export type PeerUsage = {
     sessions?: number | null
   }[]
   claudeSessions: number
-  runnersBusy: number
-  runnersIdle: number
+  /** 옛 판 Monitor · 휴대폰 앱이 읽는 GitHub 러너 수. 2.6.1206 뒤로는 늘 0 이고 화면에 쓰지 않는다. */
+  runnersBusy?: number
+  runnersIdle?: number
   cleanable: number | null
   /** Set by a Monitor that takes commands from other computers; an older one only answers the numbers. */
   hostCommands?: boolean
   cleanupKinds?: { kind: CleanupKind; bytes: number }[]
-  runners?: { name: string; busy: boolean; off: boolean; pausedUntil: number | null }[]
   suggestions?: PeerSuggestion[]
 }
 /** What a computer's own panel suggests, as it tells the others (no folder paths). */
@@ -131,10 +132,6 @@ export type MonitorApi = {
   quitApp: (name: string) => Promise<QuitReport>
   /** Asks first, then deletes the cleanable folders of one kind; null when the person said no. */
   emptyCleanup: (kind: CleanupKind) => Promise<Emptied | null>
-  /** Pauses a GitHub runner for an hour (macOS); rejects with the reason when it cannot. */
-  pauseRunner: (name: string) => Promise<void>
-  /** Starts a paused runner now instead of at the end of its hour. */
-  resumeRunner: (name: string) => Promise<void>
   /** The other computers on the tailnet, slow ones first; empty when Tailscale is off. */
   peers: () => Promise<Peer[]>
   /** This computer in the same shape, for the first card of the Computers tab. */
@@ -147,6 +144,10 @@ export type MonitorApi = {
   ) => Promise<unknown>
   /** Opens Settings on the Computers tab (and closes the panel); `signIn` opens it with the sign-in sheet up. */
   openComputers: (signIn?: boolean) => Promise<void>
+  openAccountSettings: () => Promise<void>
+  accountMenu: (
+    open: boolean
+  ) => Promise<{ side: 'left' | 'right'; offset: number; submenuWidth: number } | null>
   /** Calls back when the open Settings window is asked to show another tab. */
   onSettingsTab: (listener: (tab: SettingsTab) => void) => () => void
   /** Calls back each time the panel is about to show; returns a function that stops it. */

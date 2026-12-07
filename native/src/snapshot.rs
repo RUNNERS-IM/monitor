@@ -1,7 +1,5 @@
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, OnceLock};
-use std::time::{Duration, Instant};
 
 use serde::Serialize;
 
@@ -41,8 +39,6 @@ const BUILD_TOOLS: &[&str] = &[
     "kotlin-daemon",
     "go",
 ];
-// Why: a Runner.Worker is started a few processes below its Runner.Listener, never deeper than this.
-const MAX_PARENT_HOPS: usize = 10;
 // Why: a short spike is normal; the computer feels slow when the CPU stays this busy for a minute (20 readings).
 const SLOW_CPU: f32 = 80.0;
 const SLOW_CPU_READINGS: usize = 20;
@@ -111,7 +107,6 @@ pub struct Snapshot {
     pub top_memory: Vec<AppUse>,
     pub claude_sessions: Vec<ClaudeSession>,
     pub process_groups: Option<Vec<ProcessGroup>>,
-    pub runners: Vec<Runner>,
     /// The heavy job holding the shared turn (`heavy-run` in claude-config), if any.
     pub heavy_job: Option<HeavyJob>,
 }
@@ -191,21 +186,6 @@ pub struct ClaudeSession {
     pub human: bool,
 }
 
-/// A GitHub Actions runner, named after its install folder (for example `sense` in `~/actions-runners/sense`).
-#[derive(Clone, Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Runner {
-    pub name: String,
-    pub busy: bool,
-    /// Unix time when a paused runner starts again; set by the panel's pause button, not by sampling.
-    pub paused_until: Option<u64>,
-    /// Installed as a service but turned off in launchd (`launchctl disable`), so it never runs on this Mac.
-    pub off: bool,
-    /// The install folder, which holds `.service` naming the launchd job.
-    #[serde(skip)]
-    pub dir: PathBuf,
-}
-
 pub struct Sampler {
     system: System,
     disks: Disks,
@@ -283,7 +263,6 @@ impl Sampler {
 
         let (top_cpu, top_memory, facts) = top_apps(processes, cores, &claude_sessions);
         let process_groups = (!facts.is_empty()).then(|| self.process_groups.collect(facts));
-        let runners = runners(processes);
         let cpu_percent = self.system.global_cpu_usage();
         let ticks = cpu_ticks();
         let cpu_system_percent = system_share(self.cpu_ticks, ticks).min(cpu_percent);
@@ -329,7 +308,6 @@ impl Sampler {
             top_memory,
             claude_sessions,
             process_groups,
-            runners,
             heavy_job: heavy_job(),
         }
     }
@@ -746,154 +724,6 @@ fn top_apps(
     (by_cpu, by_memory, facts)
 }
 
-/// Every Runner.Listener is one runner; it is busy when a Runner.Worker runs somewhere below it.
-fn runners(processes: &HashMap<Pid, Process>) -> Vec<Runner> {
-    let mut listeners: Vec<(Pid, PathBuf)> = Vec::new();
-    let mut workers: Vec<Pid> = Vec::new();
-    for (pid, process) in processes {
-        match plain_name(process).as_str() {
-            "runner.listener" => listeners.push((*pid, runner_dir(process))),
-            "runner.worker" => workers.push(*pid),
-            _ => {}
-        }
-    }
-    let mut busy_listeners = Vec::new();
-    for worker in workers {
-        let mut current = processes.get(&worker).and_then(Process::parent);
-        for _ in 0..MAX_PARENT_HOPS {
-            let Some(pid) = current else { break };
-            if listeners.iter().any(|(listener, _)| *listener == pid) {
-                busy_listeners.push(pid);
-                break;
-            }
-            current = processes.get(&pid).and_then(Process::parent);
-        }
-    }
-    let mut runners: Vec<Runner> = listeners
-        .into_iter()
-        .map(|(pid, dir)| Runner {
-            name: dir
-                .file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_else(|| "runner".into()),
-            busy: busy_listeners.contains(&pid),
-            paused_until: None,
-            off: false,
-            dir,
-        })
-        .collect();
-    // Why: a runner turned off in launchd has no process, so without this it would look as if it were never installed.
-    let disabled = disabled_labels();
-    for dir in installed_runners() {
-        let off = service_label(&dir).is_some_and(|label| disabled.contains(&label));
-        if off && !runners.iter().any(|r| r.dir == dir) {
-            let name = dir
-                .file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_default();
-            runners.push(Runner {
-                name,
-                busy: false,
-                paused_until: None,
-                off: true,
-                dir,
-            });
-        }
-    }
-    runners.sort_by(|a, b| a.name.cmp(&b.name));
-    runners
-}
-
-/// The folder every runner on this computer is installed under (`~/actions-runners/<name>`).
-pub fn runners_home() -> Option<PathBuf> {
-    std::env::var_os("HOME").map(|home| PathBuf::from(home).join("actions-runners"))
-}
-
-/// Runner folders that `svc.sh install` made into a service.
-fn installed_runners() -> Vec<PathBuf> {
-    let Some(Ok(entries)) = runners_home().map(std::fs::read_dir) else {
-        return Vec::new();
-    };
-    entries
-        .flatten()
-        .map(|e| e.path())
-        .filter(|dir| dir.join(".service").is_file())
-        .collect()
-}
-
-/// The launchd plist named in the runner folder's `.service`, and its label (the file name without `.plist`).
-pub fn service_plist(dir: &Path) -> Option<(String, String)> {
-    let plist = std::fs::read_to_string(dir.join(".service"))
-        .ok()?
-        .trim()
-        .to_owned();
-    let label = Path::new(&plist)
-        .file_stem()?
-        .to_string_lossy()
-        .into_owned();
-    Some((plist, label))
-}
-
-fn service_label(dir: &Path) -> Option<String> {
-    service_plist(dir).map(|(_, label)| label)
-}
-
-/// How long the list of turned-off launchd jobs is reused. Why: asking launchctl every 2 seconds costs a process each time.
-const DISABLED_KEEP: Duration = Duration::from_secs(60);
-
-#[cfg(target_os = "macos")]
-type DisabledLabels = (Instant, Vec<String>);
-
-/// Labels launchd keeps turned off for this user (`launchctl print-disabled gui/<uid>`).
-#[cfg(target_os = "macos")]
-pub fn disabled_labels() -> Vec<String> {
-    static CACHE: OnceLock<Mutex<Option<DisabledLabels>>> = OnceLock::new();
-    let cache = CACHE.get_or_init(|| Mutex::new(None));
-    let Ok(mut cached) = cache.lock() else {
-        return Vec::new();
-    };
-    if let Some((at, labels)) = cached.as_ref()
-        && at.elapsed() < DISABLED_KEEP
-    {
-        return labels.clone();
-    }
-    let domain = format!("gui/{}", unsafe { libc::getuid() });
-    let labels = std::process::Command::new("launchctl")
-        .arg("print-disabled")
-        .arg(domain)
-        .output()
-        .map(|out| parse_disabled(&String::from_utf8_lossy(&out.stdout)))
-        .unwrap_or_default();
-    *cached = Some((Instant::now(), labels.clone()));
-    labels
-}
-
-#[cfg(not(target_os = "macos"))]
-pub fn disabled_labels() -> Vec<String> {
-    Vec::new()
-}
-
-/// Reads lines like `"actions.runner.SENSE-IM.m2-pro-sun-1" => disabled` (older macOS writes `true`).
-fn parse_disabled(text: &str) -> Vec<String> {
-    text.lines()
-        .filter_map(|line| {
-            let (label, state) = line.trim().split_once("=>")?;
-            matches!(state.trim(), "disabled" | "true")
-                .then(|| label.trim().trim_matches('"').to_owned())
-        })
-        .collect()
-}
-
-/// The folder above `bin/Runner.Listener`, which is how each runner was installed and named.
-fn runner_dir(process: &Process) -> PathBuf {
-    process
-        .exe()
-        .and_then(Path::parent)
-        .and_then(Path::parent)
-        .map(Path::to_path_buf)
-        .unwrap_or_default()
-}
-
 #[cfg(target_os = "macos")]
 fn memory_pressure(_system: &System) -> Pressure {
     // Why: this is the same level Activity Monitor colours its memory pressure graph with (1 normal, 2 warn, 4 critical).
@@ -1068,15 +898,6 @@ mod tests {
     fn system_share_is_the_system_part_of_the_difference() {
         assert_eq!(system_share([10, 20, 70, 0], [40, 60, 100, 0]), 40.0);
         assert_eq!(system_share([5, 5, 5, 5], [5, 5, 5, 5]), 0.0);
-    }
-
-    #[test]
-    fn reads_turned_off_launchd_jobs() {
-        let text = "disabled services = {\n\t\"actions.runner.SENSE-IM.m2-pro-sun-1\" => disabled\n\t\"com.apple.ftp-proxy\" => enabled\n\t\"old.style\" => true\n}\n";
-        assert_eq!(
-            parse_disabled(text),
-            vec!["actions.runner.SENSE-IM.m2-pro-sun-1", "old.style"]
-        );
     }
 
     #[test]

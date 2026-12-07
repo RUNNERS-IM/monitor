@@ -1,6 +1,6 @@
 // Settings' Computers tab: this computer and every other computer signed in to the same RUNNERS account, as cards.
 // A card shows what the panel's summary rows show; choosing one shows below what can be done on it: what its panel
-// suggests, quitting its apps, emptying its folders and pausing its runners, with the same relay commands the phones
+// suggests, quitting its apps and emptying its folders, with the same relay commands the phones
 // send (decision 2026-11-07 "[MONITOR] 개발 - 다른 컴퓨터 정리" 1A 2A 3B 4A 5A; it replaced 2026-11-02's look-only window).
 // Every command is confirmed here first; nothing shows on the other computer.
 // Signed out, the window holds one Sign In button and the shared sign-in sheet; signed in, the account badge sits at
@@ -147,9 +147,9 @@ function CardView({
 /** One thing a button does on a computer: what is sent, and what the confirm sheet says. */
 type Action = {
   key: string
-  command: 'app.quit' | 'cleanup.empty' | 'runner.pause' | 'runner.resume'
+  command: 'app.quit' | 'cleanup.empty'
   args: Record<string, unknown>
-  /** What the result line starts with: the app, folder kind or runner. */
+  /** What the result line starts with: the app or folder kind. */
   what: string
   label: string
   busy: string
@@ -157,10 +157,6 @@ type Action = {
   detail?: string
   quitKind?: 'app' | 'process'
 }
-
-/** 앱을 끄거나 폴더를 비우는 일만 빨간 단추로 묻는다. 러너 멈춤 · 재개는 다시 되돌릴 수 있다. */
-const isDangerous = (action: Action): boolean =>
-  action.command === 'app.quit' || action.command === 'cleanup.empty'
 
 const quitAction = (name: string, kind: 'app' | 'process', remote: boolean): Action => ({
   key: `quit:${name}`,
@@ -188,28 +184,6 @@ const emptyAction = (kind: CleanupKind, bytes: number): Action => ({
   title: t(`empty.confirm.${kind}`, { size: gb(bytes) }),
   detail: t(`empty.detail.${kind}`)
 })
-
-const runnerAction = (runner: NonNullable<PeerUsage['runners']>[number]): Action =>
-  runner.pausedUntil
-    ? {
-        key: `resume:${runner.name}`,
-        command: 'runner.resume',
-        args: { name: runner.name },
-        what: runner.name,
-        label: t('runner.resume'),
-        busy: t('runner.resume'),
-        title: `${runner.name} · ${t('runner.resume')}`
-      }
-    : {
-        key: `pause:${runner.name}`,
-        command: 'runner.pause',
-        args: { name: runner.name },
-        what: runner.name,
-        label: runner.busy ? t('runner.pauseConfirm') : t('runner.pause'),
-        busy: t('runner.pause'),
-        title: `${runner.name} · ${t('runner.pause')}`,
-        detail: runner.busy ? t('runner.pauseBusyNote') : undefined
-      }
 
 const suggestionAction = (s: PeerSuggestion, remote: boolean): Action =>
   s.action === 'quit' ? quitAction(s.name, s.quit, remote) : emptyAction(s.kind, s.bytes)
@@ -248,14 +222,11 @@ function resultText(action: Action, data: unknown): string {
       .filter(Boolean)
       .join(' · ')
   }
-  if (action.command === 'cleanup.empty') {
-    const done = data as Emptied
-    const freed = t('empty.done', { size: gb(done.freed) })
-    return done.skipped > 0
-      ? `${freed} ${t(done.keptReason === 'recent' ? 'empty.skipped' : 'empty.skippedInUse', { count: done.skipped })}`
-      : freed
-  }
-  return action.command === 'runner.pause' ? t('runner.pause') : t('runner.resume')
+  const done = data as Emptied
+  const freed = t('empty.done', { size: gb(done.freed) })
+  return done.skipped > 0
+    ? `${freed} ${t(done.keptReason === 'recent' ? 'empty.skipped' : 'empty.skippedInUse', { count: done.skipped })}`
+    : freed
 }
 
 function ActButton({
@@ -275,7 +246,7 @@ function ActButton({
       disabled={busy}
       onClick={() => onPress(action)}
     >
-      {busy ? action.busy : action.command === 'runner.pause' ? t('runner.pause') : action.label}
+      {busy ? action.busy : action.label}
     </button>
   )
 }
@@ -307,11 +278,7 @@ function ConfirmSheet({
           <button type="button" className="rw-button c-confirm-cancel" autoFocus onClick={onCancel}>
             {t('empty.cancel')}
           </button>
-          <button
-            type="button"
-            className={`rw-button c-confirm-go ${isDangerous(action) ? 'danger' : 'default'}`}
-            onClick={onGo}
-          >
+          <button type="button" className="rw-button c-confirm-go danger" onClick={onGo}>
             {action.label}
           </button>
         </div>
@@ -337,10 +304,6 @@ function Detail({
   if (!u) {
     return null
   }
-  const runners =
-    u.runnersBusy > 0
-      ? t('summary.runnersBusy', { count: u.runnersBusy })
-      : t('summary.runnersIdle', { count: u.runnersIdle })
   // Why: an older Monitor answers the numbers but turns commands away, so its card says what to do instead (4A).
   const old = !card.self && !u.hostCommands
   const can = card.state === 'ok' && !old
@@ -401,29 +364,6 @@ function Detail({
               {t('computers.noQuit', { names: noQuit.map(appName).join(', ') })}
             </div>
           )}
-          {can && (u.runners ?? []).length > 0 && (
-            <>
-              <div className="c-sec c-sec-gap">{t('panel.runner')}</div>
-              {(u.runners ?? []).map((runner) => {
-                const action = runnerAction(runner)
-                return (
-                  <div key={runner.name} className="c-line">
-                    <span>{runner.name}</span>
-                    <b>
-                      {runner.off
-                        ? t('runner.off')
-                        : runner.pausedUntil
-                          ? t('runner.paused', { time: clock(runner.pausedUntil) })
-                          : t(runner.busy ? 'runner.busy' : 'runner.idle')}
-                    </b>
-                    {!runner.off && (
-                      <ActButton action={action} busy={busy(action)} onPress={onPress} />
-                    )}
-                  </div>
-                )
-              })}
-            </>
-          )}
         </div>
         <div>
           <div className="c-sec">&nbsp;</div>
@@ -436,10 +376,7 @@ function Detail({
             label={t('panel.disk')}
             value={`${gb(u.diskTotal - u.diskUsed)} ${t('computers.free')}`}
           />
-          <Line
-            label={t('panel.work')}
-            value={`${t('summary.claude', { count: u.claudeSessions })} · ${runners}`}
-          />
+          <Line label={t('panel.work')} value={t('summary.claude', { count: u.claudeSessions })} />
           <Line
             label={t('panel.cleanup')}
             value={u.cleanable === null ? t('panel.cleanupMeasuring') : gb(u.cleanable)}

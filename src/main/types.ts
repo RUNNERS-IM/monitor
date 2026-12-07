@@ -20,14 +20,6 @@ export type AppUse = {
   sessions?: number | null
 }
 
-export type Runner = {
-  name: string
-  busy: boolean
-  pausedUntil: number | null
-  /** Turned off in launchd on this computer, so it never runs here. */
-  off?: boolean
-}
-
 export type Snapshot = {
   host: string
   cpuPercent: number
@@ -45,7 +37,6 @@ export type Snapshot = {
   topCpu: AppUse[]
   topMemory: AppUse[]
   processGroups?: ProcessGroup[] | null
-  runners: Runner[]
 }
 
 export function memoryPercent(snap: Snapshot): number {

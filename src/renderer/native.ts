@@ -55,8 +55,6 @@ export const cleanup = () => api().cleanup() as Promise<Cleanup | null>
 export const cleanupOpened = () => api().cleanupOpened()
 export const quitApp = (name: string) => api().quitApp(name)
 export const emptyCleanup = (kind: CleanupKind) => api().emptyCleanup(kind)
-export const pauseRunner = (name: string) => api().pauseRunner(name)
-export const resumeRunner = (name: string) => api().resumeRunner(name)
 export const peers = () => api().peers()
 export const selfUsage = () => api().selfUsage()
 export const computerCommand = (
@@ -65,6 +63,8 @@ export const computerCommand = (
   args: Record<string, unknown>
 ) => api().computerCommand(deviceId, name, args)
 export const openComputers = (signIn?: boolean) => api().openComputers(signIn)
+export const openAccountSettings = () => api().openAccountSettings()
+export const accountMenu = (open: boolean) => api().accountMenu(open)
 export const onSettingsTab = (listener: (tab: SettingsTab) => void) => api().onSettingsTab(listener)
 export const onShown = (listener: () => void) => api().onShown(listener)
 export const onHidden = (listener: () => void) => api().onHidden(listener)

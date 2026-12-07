@@ -8,13 +8,13 @@ const api: MonitorApi = {
   cleanupOpened: () => ipcRenderer.invoke('monitor:cleanupOpened'),
   quitApp: (name) => ipcRenderer.invoke('monitor:quitApp', name),
   emptyCleanup: (kind) => ipcRenderer.invoke('monitor:emptyCleanup', kind),
-  pauseRunner: (name) => ipcRenderer.invoke('monitor:pauseRunner', name),
-  resumeRunner: (name) => ipcRenderer.invoke('monitor:resumeRunner', name),
   peers: () => ipcRenderer.invoke('monitor:peers'),
   selfUsage: () => ipcRenderer.invoke('monitor:selfUsage'),
   computerCommand: (deviceId, name, args) =>
     ipcRenderer.invoke('monitor:computerCommand', deviceId, name, args),
+  accountMenu: (open) => ipcRenderer.invoke('monitor:accountMenu', open),
   openComputers: (signIn) => ipcRenderer.invoke('monitor:openComputers', signIn === true),
+  openAccountSettings: () => ipcRenderer.invoke('monitor:openAccountSettings'),
   onSettingsTab: (listener) => {
     const relay = (_event: Electron.IpcRendererEvent, tab: SettingsTab) => listener(tab)
     ipcRenderer.on('monitor:settingsTab', relay)
