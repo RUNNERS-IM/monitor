@@ -6,9 +6,11 @@ import { tFor } from './i18n'
 /** 데모에 나오는 앱 이름 → locales 의 demo.* 열쇠. 우리 앱(Prompt)과 명령 이름(nuxt dev · node)은 그대로 둔다. */
 const APPS: Record<string, string> = {
   'Google Chrome': 'demo.browser',
+  'Google Chrome for Testing': 'demo.browser',
   Safari: 'demo.browser',
   Slack: 'demo.messenger',
   claude: 'demo.ai',
+  Claude: 'demo.ai',
   Figma: 'demo.design',
   Xcode: 'demo.code',
   Simulator: 'demo.simulator',
