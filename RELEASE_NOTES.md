@@ -1,9 +1,9 @@
 ## 한국어
 
-- 메모리 줄을 펼치면 「프로세스 유형별 사용량」이 보입니다. AI 세션 · 자동 브라우저 · 개발 서버 · 빌드 · 시스템 프로세스 · 일반 앱이 각각 메모리와 CPU 를 얼마나 쓰는지 합쳐서 보여 줍니다.
-- AI 세션을 펼치면 그 세션이 띄운 개발 서버 · 자동 브라우저가 함께 보이고, 띄운 프로세스가 이미 끝난 자동 브라우저는 따로 표시합니다.
+- 「프로세스 유형별 사용량」에서 AI 세션 줄마다 실행 시간이 함께 보여, 여러 세션을 서로 구별할 수 있습니다.
+- 앱 창 없이 뒤에서 도는 macOS 프로그램(Spotlight 색인 · iCloud 동기화 등)은 「백그라운드 프로세스」로 따로 묶어, 「일반 앱」에는 직접 켠 앱만 남습니다.
 
 ## English
 
-- Expanding the Memory row now shows usage by process type: AI sessions, automated browsers, dev servers, builds, system processes and other apps, each with its total memory and CPU.
-- An AI session lists the dev servers and automated browsers it started, and an automated browser whose launching process has ended is marked.
+- In usage by process type, each AI session now shows how long it has run, so several sessions are easy to tell apart.
+- macOS programs that run without a window (Spotlight indexing, iCloud sync and the like) are grouped as background processes, so other apps lists only the apps you opened.
