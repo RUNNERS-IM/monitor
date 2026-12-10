@@ -141,7 +141,21 @@ let latestDemo: Snapshot | null = null
 function withDemoNames(snap: Snapshot): Snapshot {
   const rename = (apps: Snapshot['topMemory']) =>
     apps.map((app) => ({ ...app, name: demoAppName(app.name, currentLocale()) }))
-  return { ...snap, topMemory: rename(snap.topMemory), topCpu: rename(snap.topCpu) }
+  const name = (app: string) => demoAppName(app, currentLocale())
+  return {
+    ...snap,
+    topMemory: rename(snap.topMemory),
+    topCpu: rename(snap.topCpu),
+    // Why: 프로세스 유형별 목록에도 같은 앱 이름이 나와, 위 목록과 같은 일반 이름으로 바꾼다.
+    processGroups: snap.processGroups?.map((group) => ({
+      ...group,
+      items: group.items.map((item) => ({
+        ...item,
+        name: name(item.name),
+        launched: item.launched.map(name)
+      }))
+    }))
+  }
 }
 type CleanupResult = {
   total: number
