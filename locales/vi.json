@@ -6,6 +6,7 @@
   "processGroups.kind.devServer": "Máy chủ phát triển",
   "processGroups.kind.build": "Bản dựng và kiểm thử",
   "processGroups.kind.system": "Tiến trình hệ thống",
+  "processGroups.kind.background": "Tiến trình nền",
   "processGroups.kind.app": "Ứng dụng khác",
   "processGroups.more": "Hiện thêm {{count}}",
   "processGroups.empty": "Không có mục để hiển thị",

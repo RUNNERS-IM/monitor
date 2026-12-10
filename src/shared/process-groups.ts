@@ -1,4 +1,12 @@
-export type ProcessKind = 'ai' | 'browser' | 'simulator' | 'devServer' | 'build' | 'system' | 'app'
+export type ProcessKind =
+  | 'ai'
+  | 'browser'
+  | 'simulator'
+  | 'devServer'
+  | 'build'
+  | 'system'
+  | 'background'
+  | 'app'
 
 export type ProcessItem = {
   key: string
@@ -7,6 +15,8 @@ export type ProcessItem = {
   cpuPercent: number
   parentStatus: 'ended' | 'unknown' | null
   launched: string[]
+  /** Seconds an AI session has run; missing from native modules before 2026-12-10. */
+  runningSecs?: number | null
 }
 
 export type ProcessGroup = {

@@ -6,6 +6,7 @@
   "processGroups.kind.devServer": "Server di sviluppo",
   "processGroups.kind.build": "Build e test",
   "processGroups.kind.system": "Processi di sistema",
+  "processGroups.kind.background": "Processi in background",
   "processGroups.kind.app": "Altre app",
   "processGroups.more": "Mostra altri {{count}}",
   "processGroups.empty": "Nessun elemento da mostrare",

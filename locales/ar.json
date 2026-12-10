@@ -6,6 +6,7 @@
   "processGroups.kind.devServer": "خوادم التطوير",
   "processGroups.kind.build": "البناء والاختبار",
   "processGroups.kind.system": "عمليات النظام",
+  "processGroups.kind.background": "عمليات الخلفية",
   "processGroups.kind.app": "التطبيقات الأخرى",
   "processGroups.more": "عرض {{count}} أخرى",
   "processGroups.empty": "لا عناصر للعرض",

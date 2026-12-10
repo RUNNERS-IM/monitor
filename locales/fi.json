@@ -6,6 +6,7 @@
   "processGroups.kind.devServer": "Kehityspalvelimet",
   "processGroups.kind.build": "Koontiversiot ja testit",
   "processGroups.kind.system": "Järjestelmäprosessit",
+  "processGroups.kind.background": "Taustaprosessit",
   "processGroups.kind.app": "Muut sovellukset",
   "processGroups.more": "Näytä {{count}} lisää",
   "processGroups.empty": "Ei näytettäviä kohteita",
