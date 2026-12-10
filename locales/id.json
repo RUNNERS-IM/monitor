@@ -6,6 +6,7 @@
   "processGroups.kind.devServer": "Server pengembangan",
   "processGroups.kind.build": "Build dan pengujian",
   "processGroups.kind.system": "Proses sistem",
+  "processGroups.kind.background": "Proses latar belakang",
   "processGroups.kind.app": "Aplikasi lain",
   "processGroups.more": "Tampilkan {{count}} lagi",
   "processGroups.empty": "Tidak ada item untuk ditampilkan",

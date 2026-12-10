@@ -6,6 +6,7 @@
   "processGroups.kind.devServer": "เซิร์ฟเวอร์พัฒนา",
   "processGroups.kind.build": "การสร้างและทดสอบ",
   "processGroups.kind.system": "กระบวนการระบบ",
+  "processGroups.kind.background": "กระบวนการเบื้องหลัง",
   "processGroups.kind.app": "แอปอื่นๆ",
   "processGroups.more": "แสดงอีก {{count}} รายการ",
   "processGroups.empty": "ไม่มีรายการให้แสดง",

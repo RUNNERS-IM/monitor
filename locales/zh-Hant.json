@@ -6,6 +6,7 @@
   "processGroups.kind.devServer": "開發伺服器",
   "processGroups.kind.build": "建置和測試",
   "processGroups.kind.system": "系統程序",
+  "processGroups.kind.background": "背景程序",
   "processGroups.kind.app": "其他應用程式",
   "processGroups.more": "再顯示 {{count}} 項",
   "processGroups.empty": "沒有可顯示的項目",

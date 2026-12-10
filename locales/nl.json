@@ -6,6 +6,7 @@
   "processGroups.kind.devServer": "Ontwikkelservers",
   "processGroups.kind.build": "Builds en tests",
   "processGroups.kind.system": "Systeemprocessen",
+  "processGroups.kind.background": "Achtergrondprocessen",
   "processGroups.kind.app": "Andere apps",
   "processGroups.more": "Nog {{count}} tonen",
   "processGroups.empty": "Geen items om te tonen",

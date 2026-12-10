@@ -86,14 +86,14 @@ pub fn apply(snap: &mut Snapshot, korean: bool) {
         session(103, names[2], 48, false),
         session(104, names[3], 30, false),
     ];
-    snap.process_groups = Some(process_groups(&names));
+    snap.process_groups = Some(process_groups());
     // Why: the heavy-job row comes from heavy-run, an in-house tool other people do not have.
     snap.heavy_job = None;
 }
 
 /// The same made-up computer split by kind: the four sessions above, the dev server one of them started, a headless
 /// browser whose starter has ended, and the apps from the top list.
-fn process_groups(names: &[&str; 4]) -> Vec<ProcessGroup> {
+fn process_groups() -> Vec<ProcessGroup> {
     let item = |name: &str, gb: f64, cpu: f32| ProcessItem {
         key: name.into(),
         name: name.into(),
@@ -101,6 +101,7 @@ fn process_groups(names: &[&str; 4]) -> Vec<ProcessGroup> {
         cpu_percent: cpu,
         parent_status: None,
         launched: Vec::new(),
+        running_secs: None,
     };
     let group = |kind: ProcessKind, items: Vec<ProcessItem>| ProcessGroup {
         kind,
@@ -109,7 +110,14 @@ fn process_groups(names: &[&str; 4]) -> Vec<ProcessGroup> {
         cpu_percent: items.iter().map(|item| item.cpu_percent).sum(),
         items,
     };
-    let mut first = item(names[0], 0.9, 6.0);
+    // Why: Monitor never shows what a session is called (shared decision 2026-11-02 4A), so every row reads "Claude"
+    // and the run time, the same minutes as the sessions above, tells them apart.
+    let session = |mins: u64, gb: f64, cpu: f32| ProcessItem {
+        key: format!("claude-{mins}"),
+        running_secs: Some(mins * 60),
+        ..item("Claude", gb, cpu)
+    };
+    let mut first = session(95, 0.9, 6.0);
     first.launched = vec!["nuxt dev".into()];
     let mut browser = item("Google Chrome for Testing", 1.1, 3.0);
     browser.parent_status = Some(ParentStatus::Ended);
@@ -126,9 +134,9 @@ fn process_groups(names: &[&str; 4]) -> Vec<ProcessGroup> {
             ProcessKind::Ai,
             vec![
                 first,
-                item(names[1], 0.8, 5.0),
-                item(names[2], 0.6, 1.0),
-                item(names[3], 0.5, 1.0),
+                session(72, 0.8, 5.0),
+                session(48, 0.6, 1.0),
+                session(30, 0.5, 1.0),
             ],
         ),
         group(ProcessKind::DevServer, vec![item("nuxt dev", 1.6, 4.0)]),
@@ -140,6 +148,14 @@ fn process_groups(names: &[&str; 4]) -> Vec<ProcessGroup> {
             ],
         ),
         group(ProcessKind::Browser, vec![browser]),
+        group(
+            ProcessKind::Background,
+            vec![
+                item("mds_stores", 0.7, 3.0),
+                item("cloudd", 0.3, 1.0),
+                item("photoanalysisd", 0.2, 1.0),
+            ],
+        ),
     ]
 }
 

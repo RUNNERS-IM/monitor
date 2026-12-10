@@ -6,6 +6,7 @@
   "processGroups.kind.devServer": "Серверы разработки",
   "processGroups.kind.build": "Сборки и тесты",
   "processGroups.kind.system": "Системные процессы",
+  "processGroups.kind.background": "Фоновые процессы",
   "processGroups.kind.app": "Другие приложения",
   "processGroups.more": "Показать ещё {{count}}",
   "processGroups.empty": "Нет элементов для показа",

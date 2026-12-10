@@ -6,6 +6,7 @@
   "processGroups.kind.devServer": "개발 서버",
   "processGroups.kind.build": "빌드 · 시험",
   "processGroups.kind.system": "시스템 프로세스",
+  "processGroups.kind.background": "백그라운드 프로세스",
   "processGroups.kind.app": "일반 앱",
   "processGroups.more": "나머지 {{count}}개 보기",
   "processGroups.empty": "표시할 항목 없음",
