@@ -6,6 +6,7 @@
   "processGroups.kind.devServer": "开发服务器",
   "processGroups.kind.build": "构建和测试",
   "processGroups.kind.system": "系统进程",
+  "processGroups.kind.background": "后台进程",
   "processGroups.kind.app": "其他应用",
   "processGroups.more": "再显示 {{count}} 项",
   "processGroups.empty": "没有可显示的项目",

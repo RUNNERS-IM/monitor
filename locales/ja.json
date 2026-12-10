@@ -6,6 +6,7 @@
   "processGroups.kind.devServer": "開発サーバー",
   "processGroups.kind.build": "ビルド・テスト",
   "processGroups.kind.system": "システムプロセス",
+  "processGroups.kind.background": "バックグラウンドプロセス",
   "processGroups.kind.app": "その他のアプリ",
   "processGroups.more": "残り{{count}}件を表示",
   "processGroups.empty": "表示する項目がありません",

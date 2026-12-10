@@ -10,6 +10,7 @@ pub enum ProcessKind {
     DevServer,
     Build,
     System,
+    Background,
     App,
 }
 
@@ -29,6 +30,9 @@ pub struct ProcessItem {
     pub cpu_percent: f32,
     pub parent_status: Option<ParentStatus>,
     pub launched: Vec<String>,
+    /// How long an AI session has run. Why: every session is called "Claude", so the run time tells the rows apart
+    /// the same way the "작업" rows below do (decision 2026-12-10, 1A).
+    pub running_secs: Option<u64>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -67,6 +71,9 @@ struct BrowserParent {
 impl ProcessGroupSampler {
     pub fn collect(&mut self, facts: Vec<ProcessFact>) -> Vec<ProcessGroup> {
         let by_pid: HashMap<_, _> = facts.iter().map(|fact| (fact.pid, fact)).collect();
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs());
         let mut parents = HashMap::new();
         let mut entries: BTreeMap<(ProcessKind, String), ProcessItem> = BTreeMap::new();
         let mut launched: BTreeMap<u32, BTreeMap<(ProcessKind, String), String>> = BTreeMap::new();
@@ -90,6 +97,7 @@ impl ProcessGroupSampler {
                 _ if browser.is_some() => ProcessKind::Browser,
                 ProcessKind::System => ProcessKind::System,
                 _ if session.is_some() => ProcessKind::Ai,
+                ProcessKind::Background => ProcessKind::Background,
                 _ => ProcessKind::App,
             };
             let (key, name) = match kind {
@@ -123,6 +131,9 @@ impl ProcessGroupSampler {
                     cpu_percent: 0.0,
                     parent_status,
                     launched: Vec::new(),
+                    running_secs: session
+                        .filter(|_| kind == ProcessKind::Ai)
+                        .map(|owner| now.saturating_sub(owner.started)),
                 });
             item.memory += fact.memory;
             item.cpu_percent += fact.cpu_percent;
@@ -315,5 +326,21 @@ mod tests {
             group(&groups, ProcessKind::Browser).items[0].parent_status,
             Some(ParentStatus::Unknown)
         );
+    }
+    #[test]
+    fn background_processes_stay_apart_from_apps_unless_a_session_started_them() {
+        let groups = ProcessGroupSampler::default().collect(vec![
+            fact(10, 1, ProcessKind::Ai),
+            fact(11, 10, ProcessKind::Background),
+            fact(12, 1, ProcessKind::Background),
+            fact(13, 1, ProcessKind::App),
+        ]);
+        let ai = group(&groups, ProcessKind::Ai);
+        assert_eq!((ai.count, ai.memory), (1, 200));
+        assert!(ai.items[0].running_secs.is_some());
+        let background = group(&groups, ProcessKind::Background);
+        assert_eq!((background.count, background.memory), (1, 100));
+        assert_eq!(background.items[0].running_secs, None);
+        assert_eq!(group(&groups, ProcessKind::App).count, 1);
     }
 }

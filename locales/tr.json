@@ -6,6 +6,7 @@
   "processGroups.kind.devServer": "Geliştirme sunucuları",
   "processGroups.kind.build": "Derlemeler ve testler",
   "processGroups.kind.system": "Sistem işlemleri",
+  "processGroups.kind.background": "Arka plan işlemleri",
   "processGroups.kind.app": "Diğer uygulamalar",
   "processGroups.more": "{{count}} öğe daha göster",
   "processGroups.empty": "Gösterilecek öğe yok",

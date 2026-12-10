@@ -386,6 +386,20 @@ fn app_name(process: &Process) -> (String, Option<PathBuf>, AppKind) {
     )
 }
 
+/// Whether a process runs without an app of its own: no `.app` bundle at all, or a bundle macOS ships under
+/// `/System`. Why: those are Spotlight indexing, iCloud sync and the like; counted as "일반 앱" they made it read as
+/// 342 apps when a handful were open (decision 2026-12-10, 2A). Elsewhere every program lacks a bundle, so the
+/// split only holds on macOS.
+#[cfg(target_os = "macos")]
+fn background(bundle: Option<&Path>) -> bool {
+    bundle.is_none_or(|bundle| bundle.starts_with("/System/"))
+}
+
+#[cfg(not(target_os = "macos"))]
+fn background(_bundle: Option<&Path>) -> bool {
+    false
+}
+
 /// The dev server a node, bun or deno process runs, by the words its command line holds.
 fn dev_server(process: &Process, name: &str) -> Option<&'static str> {
     if !matches!(name, "node" | "bun" | "deno") {
@@ -656,6 +670,7 @@ fn top_apps(
             AppKind::Build => ProcessKind::Build,
             AppKind::App if automated => ProcessKind::Browser,
             AppKind::App if SYSTEM_PROCESSES.contains(&plain.as_str()) => ProcessKind::System,
+            AppKind::App if background(bundle.as_deref()) => ProcessKind::Background,
             AppKind::App => ProcessKind::App,
         };
         let memory = memory_of(*pid, process);

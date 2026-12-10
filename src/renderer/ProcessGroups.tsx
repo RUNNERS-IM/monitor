@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import type { ProcessGroup, ProcessKind } from '../shared/process-groups'
-import { formatGb } from './format'
+import { formatDuration, formatGb } from './format'
 import { locale, t } from './i18n'
 
 const ITEM_LIMIT = 5
@@ -43,7 +43,11 @@ function Group({ group }: { group: ProcessGroup }) {
           {group.items.slice(0, showAll ? undefined : ITEM_LIMIT).map((item) => (
             <li key={item.key}>
               <div className="process-group-item">
-                <bdi title={item.name}>{item.name}</bdi>
+                <bdi title={item.name}>
+                  {item.runningSecs != null
+                    ? `${item.name} · ${formatDuration(item.runningSecs)}`
+                    : item.name}
+                </bdi>
                 {usage(item)}
               </div>
               {item.parentStatus && (
