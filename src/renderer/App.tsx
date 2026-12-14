@@ -311,20 +311,6 @@ function appState(app: AppUse, amount: string): string {
   return amount
 }
 
-/** How long ago, in the panel's language ("3시간 전", "3 hours ago"). Why: measuring now runs every six hours or
- *  less often, and a bare clock time ("22:10") did not say the number was from last night. */
-function formatAgo(unixSecs: number): string {
-  const secs = Math.max(0, Date.now() / 1000 - unixSecs)
-  const words = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
-  if (secs < 3600) {
-    return words.format(-Math.max(1, Math.round(secs / 60)), 'minute')
-  }
-  if (secs < 86400) {
-    return words.format(-Math.round(secs / 3600), 'hour')
-  }
-  return words.format(-Math.round(secs / 86400), 'day')
-}
-
 // Why: one colour per app in the "who uses it" bar; claude keeps purple so it reads the same every time.
 // 앱이 다섯 개 넘게 나와도 같은 색이 두 번 나오지 않게 일곱 색을 둔다(시스템 · 캐시의 회색과도 겹치지 않음).
 const APP_COLOURS = ['#ff9f0a', '#bf5af2', '#64d2ff', '#30d158', '#ff375f', '#5e5ce6', '#ac8e68']
@@ -753,7 +739,7 @@ function App() {
   }, [])
   useFitWindow(panelRef)
   // Why: every open starts folded, so the panel stays short (shared decision 2026-11-02 "[MONITOR] 패널 나누기" 1A);
-  // the reason a computer is slow shows in the heading badge and "Worth doing now" instead.
+  // the reason a computer is slow shows in the memory row's badge and "Worth doing now" instead.
   useEffect(
     () =>
       native.onShown(() => {
@@ -779,21 +765,11 @@ function App() {
     }
     setOpen((now) => (now === section ? null : section))
   }
-  const slow = snap.slowMemory || snap.slowCpu || snap.slowHeat
   const memory = percent(snap.memoryUsed, snap.memoryTotal)
   const disk = percent(snap.diskUsed, snap.diskTotal)
   const memoryTone = PRESSURE_LEVEL[snap.memoryPressure]
   const cpuBreakdown = cpuParts(snap)
   const memoryBreakdown = memoryParts(snap)
-  // Why: a Mac app asks to save first, a dev server ends at once; the note says which the buttons above do.
-  const quitNote = (parts: Part[]) =>
-    (['app', 'process'] as const)
-      .filter((kind) => parts.some((part) => part.app?.quit === kind))
-      .map((kind) => (
-        <div key={kind} className="rm-note">
-          {t(kind === 'app' ? 'slow.quitNote' : 'slow.quitNoteProcess')}
-        </div>
-      ))
   const people = snap.claudeSessions.filter((session) => session.human).length
   const jobs = snap.claudeSessions.length - people
   // Why: one way of counting for the summary, the open box and the memory row's "claude 세션 N개"; parts at zero are left
@@ -803,7 +779,6 @@ function App() {
     ...(people > 0 ? [t('summary.claude', { count: people })] : []),
     ...(jobs > 0 ? [t('summary.background', { count: jobs })] : [])
   ].join(' · ')
-  const status = snap.slowMemory ? 'slowMemory' : snap.slowCpu ? 'slowCpu' : 'slowHeat'
   const cpuTone = level(snap.cpuPercent)
   const diskTone = level(disk)
 
@@ -827,14 +802,8 @@ function App() {
         name={snap.host}
         // Why: 영어 · 독일어처럼 상태 배지가 긴 언어에서 「macOS 26.5 Tah…」로 잘려, 이름(Tahoe)은 빼고 판 번호만 둔다.
         sub={snap.os.replace(/^(macOS [\d.]+) \D.*$/, '$1')}
-        // Why: a "normal" badge on every open said nothing, so the badge shows only when something is wrong.
-        badge={
-          slow ? (
-            <span className={`badge ${snap.level === 'bad' ? 'full' : 'high'}`}>
-              {t(`status.${status}`)}
-            </span>
-          ) : undefined
-        }
+        // Why: the memory row's pressure badge and "Worth doing now" already say why it is slow, so the heading has no
+        // badge of its own (decision 2026-12-14 "[MONITOR] 개발 - 경고 배지 두 번" 1B).
       />
       <div className="rm-separator" />
       {snap.suggestions.length > 0 && (
@@ -866,7 +835,6 @@ function App() {
         <Breakdown {...cpuBreakdown} label={t('panel.cpu')} />
         {snap.slowCpu && <div className="rm-note">{t('slow.cpu')}</div>}
         {snap.slowHeat && <div className="rm-note">{t('slow.heat')}</div>}
-        {quitNote(cpuBreakdown.parts)}
       </SummaryRow>
       <SummaryRow
         icon={MemoryStick}
@@ -894,7 +862,6 @@ function App() {
         {snap.swapUsed > 0 && (
           <div className="rm-note">{t('slow.swap', { size: formatGb(snap.swapUsed) })}</div>
         )}
-        {quitNote(memoryBreakdown.parts)}
         <ProcessGroups groups={snap.processGroups} />
       </SummaryRow>
       <SummaryRow
@@ -911,9 +878,6 @@ function App() {
         </div>
         {/* Why no Empty here: the buttons sit on the cleanup row, where people look for what to delete. */}
         <Breakdown {...withoutEmpty(diskParts(snap, cleanup))} label={t('panel.disk')} />
-        <div className="rm-note">
-          {cleanup ? t('disk.cleanupNote') : t('panel.cleanupMeasuringNote')}
-        </div>
       </SummaryRow>
       {workValue && (
         <SummaryRow
@@ -930,7 +894,6 @@ function App() {
                 state={formatDuration(snap.heavyJob.runningSecs)}
                 tone="busy"
               />
-              <div className="rm-note">{t('panel.heavyNote')}</div>
               <div className="group-gap" />
             </>
           )}
@@ -973,11 +936,6 @@ function App() {
         {cleanup?.top.map((item) => (
           <Row key={item.path} text={item.path} state={formatGb(item.bytes)} tone="quiet" />
         ))}
-        <div className="rm-note">
-          {cleanup
-            ? t('panel.cleanupNote', { time: formatAgo(cleanup.measuredAt) })
-            : t('panel.cleanupMeasuringNote')}
-        </div>
       </SummaryRow>
       {others && others.length > 0 && <OthersRow peers={others} />}
       <div className="rm-separator" />

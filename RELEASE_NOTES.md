@@ -1,9 +1,9 @@
 ## 한국어
 
-- 「프로세스 유형별 사용량」에서 AI 세션 줄마다 실행 시간이 함께 보여, 여러 세션을 서로 구별할 수 있습니다.
-- 앱 창 없이 뒤에서 도는 macOS 프로그램(Spotlight 색인 · iCloud 동기화 등)은 「백그라운드 프로세스」로 따로 묶어, 「일반 앱」에는 직접 켠 앱만 남습니다.
+- 메모리가 모자랄 때 경고가 메모리 줄 한 곳에만 보입니다. 컴퓨터 이름 옆 배지는 뺐습니다.
+- 메뉴와 설정의 설명 글을 줄여 화면이 더 간단해졌습니다.
 
 ## English
 
-- In usage by process type, each AI session now shows how long it has run, so several sessions are easy to tell apart.
-- macOS programs that run without a window (Spotlight indexing, iCloud sync and the like) are grouped as background processes, so other apps lists only the apps you opened.
+- When memory runs short, the warning now shows only on the memory row; the badge next to the computer name is gone.
+- Shorter menu and settings screens, with fewer explanation lines.
