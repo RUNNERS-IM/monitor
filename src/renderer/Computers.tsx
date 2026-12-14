@@ -516,7 +516,6 @@ export default function Computers() {
       <header className="c-head-row">
         <div>
           <h1>{t('computers.title')}</h1>
-          <p className="c-note">{t('computers.note')}</p>
         </div>
         {state?.email && (
           <AccountButton
@@ -537,7 +536,6 @@ export default function Computers() {
         <section className="c-state">
           <img className="c-state-pic" src={pandaSignIn} alt="" draggable={false} />
           <b className="c-state-title">{t('computers.signedOutTitle')}</b>
-          <p className="c-note">{t('computers.signedOutNote')}</p>
           <button type="button" className="rw-button default" onClick={() => setSigningIn(true)}>
             {t('account.signIn')}
           </button>
