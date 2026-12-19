@@ -75,22 +75,23 @@
   display: block;
 }
 
-/* 별명이 있으면 판다 옆에 이름을 붙인 알약 모양이 된다. 이름이 길면 줄임표로 자르고 전체는 메뉴 맨 위에 보인다. */
+/* 별명이 있으면 판다 옆에 이름을 붙인다. 알약 바탕 없이 작은 판다와 보통 굵기 이름만 두고, 올렸을 때만 옅은 바탕을
+   깐다(2026-12-10 사용자 답 「[PROMPT] 개발 - 머리줄 3」 1B, 네 앱 같이). 이름이 길면 줄임표로 자르고 전체는 메뉴
+   맨 위에 보인다. */
 .ra-named {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   max-width: 180px;
   height: 28px;
-  padding: 0;
-  padding-inline-end: 10px;
+  padding: 0 8px 0 3px;
   border: 0;
-  border-radius: 14px;
-  background: var(--ra-track);
+  border-radius: 8px;
+  background: transparent;
   color: var(--ra-text);
   font: inherit;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
 }
 
@@ -99,6 +100,8 @@
 }
 
 .ra-named .ra-badge {
+  width: 22px;
+  height: 22px;
   flex: none;
   cursor: inherit;
 }
@@ -234,6 +237,11 @@
   font-weight: 700;
 }
 
+/* 로그인 · 가입 단계는 소개 줄이 없어 제목 바로 아래에 칸이 온다. 소개 줄이 있던 때와 같은 간격을 둔다. */
+.ra-title:not(:has(+ .ra-intro)) {
+  margin-bottom: 6px;
+}
+
 .ra-intro {
   margin-bottom: 6px;
   line-height: 1.45;
@@ -339,4 +347,14 @@
   background: var(--ra-track);
   color: var(--ra-sub);
   cursor: pointer;
+}
+
+/* 일본어 · 중국어는 띄어쓰기가 없어 keep-all 이면 띄어쓰기에서만 줄이 바뀌고(「同じ RUNNERS / アカウント」),
+   「。」가 줄 머리에 혼자 남는다. 글자마다 줄을 바꾸되 문장부호 규칙은 지킨다(Remotrol 검수 2026-12-05). */
+:root:lang(ja) .ra-sheet,
+:root:lang(zh) .ra-sheet,
+:root:lang(ja) .ra-menu,
+:root:lang(zh) .ra-menu {
+  word-break: normal;
+  line-break: strict;
 }

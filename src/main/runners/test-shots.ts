@@ -7,15 +7,16 @@
 // 변수
 //   RUNNERS_TEST_SHOTS=<폴더>              켜기. 사진과 shots.json 을 이 폴더에 둔다
 //   RUNNERS_TEST_LANG=ko,en                 찍을 언어(기본 ko,en)
-//   RUNNERS_TEST_SCOPE=all                  찍을 묶음(기본 all). settings · menu · popups · account · main 을 쉼표로
+//   RUNNERS_TEST_SCOPE=all                  찍을 묶음(기본 all). settings · menu · popups · account · main 을 쉼표로. video 는 이름을 적었을 때만 찍는다
 //   RUNNERS_TEST_ACCOUNT=signin|signed-in   로그인 화면이 필요한 앱이 고를 계정 상태
 // 파일 이름: <언어>-<light|dark>-<두 자리 번호>-<범위>-<화면>.png. 번호는 언어 · 테마마다 1 부터 다시 세어, 같은 화면은 밝은 · 어두운 사진이 같은 번호가 된다.
 // 고르지 않은 범위의 화면도 번호는 하나 차지한다. 범위를 좁혀 다시 찍어도 같은 화면이 같은 번호로 나와 지난 사진과 견줄 수 있다.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { captureShotVideo, type VideoFrame, type VideoScene } from './test-shot-video'
 
 export const TEST_SHOT_SCOPES = ['settings', 'menu', 'popups', 'account', 'main'] as const
-export type TestShotScope = (typeof TEST_SHOT_SCOPES)[number]
+export type TestShotScope = (typeof TEST_SHOT_SCOPES)[number] | 'video'
 export type TestShotTheme = 'light' | 'dark'
 export type TestShotAccount = 'signin' | 'signed-in'
 
@@ -49,14 +50,18 @@ export function readTestShots(env: NodeJS.ProcessEnv = process.env): TestShotsCo
       (TEST_SHOT_SCOPES as readonly string[]).includes(scope)
     )
     for (const scope of asked) {
-      if (!known.includes(scope as TestShotScope)) {
+      if (scope !== 'video' && !known.includes(scope as TestShotScope)) {
         warnings.push(`모르는 범위: ${scope}`)
       }
     }
     // 모두 틀린 값이면 아무것도 안 찍고 끝나는 대신 전부 찍는다.
-    if (known.length) {
+    if (known.length || asked.includes('video')) {
       scopes = TEST_SHOT_SCOPES.filter((scope) => known.includes(scope))
     }
+  }
+
+  if (asked.includes('video')) {
+    scopes.push('video')
   }
 
   const rawAccount = env.RUNNERS_TEST_ACCOUNT?.trim()
@@ -116,6 +121,7 @@ export type TestShotRecord = {
   lang: string
   theme: TestShotTheme
   version: string
+  video?: Awaited<ReturnType<typeof captureShotVideo>>
 }
 
 export type TestShotPass = {
@@ -126,6 +132,16 @@ export type TestShotPass = {
   wants: (scope: TestShotScope) => boolean
   /** 찍어 저장한다. 고르지 않은 범위면 찍지 않고 null. */
   shot: (window: ShotWindow, scope: TestShotScope, screen: string) => Promise<string | null>
+  /** video 범위를 직접 고른 경우에만 숨긴 창을 찍는다. */
+  video: (
+    window: {
+      webContents: {
+        capturePage: (rect?: undefined, options?: { stayHidden: boolean }) => Promise<VideoFrame>
+      }
+    },
+    screen: string,
+    scene: VideoScene
+  ) => Promise<void>
   /** 화면을 띄우지 못하면 사진 없이 실패를 기록한다. */
   fail: (scope: TestShotScope, screen: string, reason: string) => void
   /** 사진으로 안 보이는 것(숫자 · 상태)을 shots.json 의 notes 에 남긴다. */
@@ -183,6 +199,28 @@ export async function runTestShots(options: TestShotsOptions) {
             index += 1
             if (wants(scope)) {
               failures.push({ scope, screen, lang, theme, version, reason })
+            }
+          },
+          async video(window, screen, scene) {
+            index += 1
+            if (!wants('video')) {
+              return
+            }
+            const record = { scope: 'video' as const, screen, lang, theme, version }
+            const stem = shotFileName(lang, theme, index, 'video', screen).slice(0, -4)
+            try {
+              const video = await captureShotVideo(
+                config.dir,
+                stem,
+                () => window.webContents.capturePage(undefined, { stayHidden: true }),
+                scene
+              )
+              shots.push({ ...record, file: video.webm, video })
+            } catch (caught) {
+              failures.push({
+                ...record,
+                reason: caught instanceof Error ? caught.message : String(caught)
+              })
             }
           },
           async shot(window, scope, screen) {
