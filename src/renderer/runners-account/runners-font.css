@@ -14,3 +14,32 @@
   --r-ui-font-size: 13px;
   --r-ui-font-weight: 430;
 }
+
+/*
+ * 한국어 · 일본어 · 중국어 화면은 그 말의 글꼴을 먼저 쓴다. 한자는 말마다 모양이 달라서, 위의 기본 목록대로면
+ * 윈도의 일본어 · 중국어 화면 한자가 한국 글꼴(Malgun Gothic)로 그려진다. 화면의 html lang 이 앱 언어와 같아야 맞는다.
+ */
+:root:lang(ko) {
+  --r-ui-font-family:
+    -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI Variable', 'Segoe UI',
+    'Malgun Gothic', system-ui, sans-serif;
+}
+:root:lang(ja) {
+  --r-ui-font-family:
+    -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Hiragino Kaku Gothic ProN',
+    'Segoe UI Variable', 'Segoe UI', 'Yu Gothic UI', 'Meiryo UI', Meiryo, system-ui, sans-serif;
+}
+:root:lang(zh-Hans),
+:root:lang(zh-CN),
+:root:lang(zh-SG) {
+  --r-ui-font-family:
+    -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Segoe UI Variable', 'Segoe UI',
+    'Microsoft YaHei UI', 'Microsoft YaHei', system-ui, sans-serif;
+}
+:root:lang(zh-Hant),
+:root:lang(zh-TW),
+:root:lang(zh-HK) {
+  --r-ui-font-family:
+    -apple-system, BlinkMacSystemFont, 'PingFang TC', 'Segoe UI Variable', 'Segoe UI',
+    'Microsoft JhengHei UI', 'Microsoft JhengHei', system-ui, sans-serif;
+}

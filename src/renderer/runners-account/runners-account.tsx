@@ -361,7 +361,7 @@ export function SignInSheet(props: {
         ? withEmail('resetIntro')
         : step === 'forgot'
           ? text('forgotIntro')
-          : text('sheetIntro')
+          : ''
   const codeStep = step === 'signupCode' || step === 'reset'
   const emailStep = step === 'login' || step === 'signup' || step === 'forgot'
   const passwordStep = step === 'login' || step === 'signup' || step === 'reset'
@@ -382,7 +382,7 @@ export function SignInSheet(props: {
         </button>
         <RunnersMark />
         <div className="ra-title">{text(title[step])}</div>
-        <div className="ra-hint ra-intro">{intro}</div>
+        {intro && <div className="ra-hint ra-intro">{intro}</div>}
         {emailStep && (
           <input
             key="email"

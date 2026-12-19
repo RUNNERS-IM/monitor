@@ -1,4 +1,5 @@
 // 메인 프로세스 쪽 업데이트 창. 창을 만드는 법은 앱이 넘겨 준다(크기 · 투명 효과 · preload 가 앱마다 다르다).
+// 앱은 처음 받은 업데이트 상태로 업데이트 완료 창과 설치 여부를 묻는 창의 동작을 정할 수 있다.
 // 닫으면 「나중에」로 친다. 뜨자마자 1초 동안은 답을 받지 않는다. 다른 곳에 치던 Return 이나 클릭이 「지금 설치」로 잡힌 일이 있었다.
 import type { UpdateAnswer, UpdateOffer, UpdatePrompt } from './updates'
 
@@ -18,7 +19,7 @@ export type UpdateWindowLike = {
 
 export type UpdateWindowOptions = {
   /** 창을 만들어 업데이트 화면까지 불러 온다. show: false 로 만든다. */
-  create: () => UpdateWindowLike
+  create: (offer: UpdateOffer) => UpdateWindowLike
   /** 앱을 앞으로 가져온다(app.focus({ steal: true })). */
   focusApp: () => void
   /** 화면으로 상태를 보내는 통로 이름. 예: monitor:updateOffer */
@@ -42,7 +43,7 @@ export function createUpdateWindow(options: UpdateWindowOptions) {
       const answer = new Promise<UpdateAnswer>((done) => {
         resolve = done
       })
-      const window = options.create()
+      const window = options.create(offer)
       let answered = false
       let shownAt = Number.POSITIVE_INFINITY
       const mine = {
