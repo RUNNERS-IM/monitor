@@ -1032,6 +1032,15 @@ async function testScenes(pass: TestShotPass): Promise<void> {
     )
     prompt?.close()
   }
+  // Why: a dev run (`pnpm dev`) serves the page from ELECTRON_RENDERER_URL and has no out/renderer, so loading the
+  // file there failed and stopped the whole shot run after the first sign-in shot (2026-12-19).
+  const loadShotPanel = (window: BrowserWindow, lang: string, account: string) => {
+    const query = { lang, accountShot: account }
+    const dev = process.env.ELECTRON_RENDERER_URL
+    return dev
+      ? window.loadURL(`${dev}?${new URLSearchParams(query)}#panel`)
+      : window.loadFile(join(app.getAppPath(), 'out/renderer/index.html'), { hash: 'panel', query })
+  }
   // 로그인 시트: 메뉴 막대 창의 계정 줄을 눌렀을 때처럼 모든 컴퓨터 창 위에 뜬다.
   if (pass.account === 'signed-in') {
     pass.note('로그인한 상태는 예시 주소(name@example.com)로 그린다. 로그인 시트도 그 위에 뜬다')
@@ -1049,17 +1058,11 @@ async function testScenes(pass: TestShotPass): Promise<void> {
     try {
       shotAccount = 'signed-out'
       showAccountMenu(false)
-      await panel.loadFile(join(app.getAppPath(), 'out/renderer/index.html'), {
-        hash: 'panel',
-        query: { lang: pass.lang, accountShot: shotAccount }
-      })
+      await loadShotPanel(panel, pass.lang, shotAccount)
       await pass.wait(500)
       await pass.shot(panel, 'account', '계정-로그인-전')
       shotAccount = 'signed-in'
-      await panel.loadFile(join(app.getAppPath(), 'out/renderer/index.html'), {
-        hash: 'panel',
-        query: { lang: pass.lang, accountShot: shotAccount }
-      })
+      await loadShotPanel(panel, pass.lang, shotAccount)
       let opened = false
       for (let attempt = 0; attempt < 20 && !opened; attempt++) {
         await pass.wait(150)
