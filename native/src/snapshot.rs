@@ -501,6 +501,7 @@ fn quit_kind(app: &AppUse) -> Option<QuitKind> {
             .bundle_id
             .as_deref()
             .filter(|id| !keeps_sessions(id))
+            .filter(|id| !(crate::extra::CONTAINER_APPS.contains(id) && crate::extra::runner_mac()))
             .map(|_| QuitKind::App),
         AppKind::App if cfg!(windows) => Some(QuitKind::App),
         AppKind::App => Some(QuitKind::Process),
