@@ -210,5 +210,6 @@
   "account.nicknameLong": "A nickname can be up to 30 characters.",
   "account.save": "Save",
   "account.saved": "Saved",
-  "account.network": "Could not reach the server. Try again in a moment."
+  "account.network": "Could not reach the server. Try again in a moment.",
+  "autoEmpty.title": "Disk almost full: Monitor freed {{size}}"
 }

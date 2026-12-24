@@ -211,5 +211,6 @@
   "account.nicknameLong": "Een bijnaam mag maximaal 30 tekens hebben.",
   "account.save": "Bewaar",
   "account.saved": "Bewaard",
-  "account.network": "Kan de server niet bereiken. Probeer het zo opnieuw."
+  "account.network": "Kan de server niet bereiken. Probeer het zo opnieuw.",
+  "autoEmpty.title": "Schijf bijna vol: {{size}} automatisch vrijgemaakt"
 }

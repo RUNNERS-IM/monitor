@@ -68,6 +68,8 @@ const CLEANUP_STALE_SECS = 30 * 60
 const CLEANUP_MAX_PUT_OFF_SECS = 24 * 60 * 60
 const CLEANUP_RECHECK_MS = 60 * 1000
 const CLEANUP_FILE = 'cleanup.json'
+/** Monitor empties `AUTO_KINDS` by itself at most this often while the disk stays at or above the percent above. */
+const AUTO_EMPTY_EVERY_MS = 6 * 60 * 60 * 1000
 const CLEANUP_PROGRESS_FILE = 'cleanup-progress.json'
 // Why: memory pressure flips to warning and back within seconds on a busy Mac, so a slow reading still counts until
 // it has been gone this long; otherwise the icon would flicker and a notice could never see a full minute.
@@ -484,9 +486,65 @@ async function cleanupLoop(): Promise<void> {
       const json = await native.cleanupMeasure(progress)
       native.cleanupSave(saved, json)
       latestCleanup = JSON.parse(json)
+      await autoEmpty()
     } catch (error) {
       console.error('cleanup:', error)
     }
+  }
+}
+
+/** Empties the kinds Monitor may empty without asking when the disk is nearly full, then shows one notice with what
+ *  went (user choices 1B · 3B · 4B, 2026-12-24: nobody pressed the suggestion, so a Mac filled to 93%). Trash,
+ *  wallpapers, virtual machines and AI models are never emptied this way. */
+async function autoEmpty(): Promise<void> {
+  if (DEMO || !latest || !latestCleanup || diskPercent(latest) < CLEANUP_FULL_DISK_PERCENT) {
+    return
+  }
+  const last = readSettings().autoEmptiedAt ?? 0
+  if (Date.now() - last < AUTO_EMPTY_EVERY_MS) {
+    return
+  }
+  writeSettings({ autoEmptiedAt: Date.now() })
+  const freed: { kind: string; bytes: number }[] = []
+  for (const kind of native.cleanupAutoKinds()) {
+    if (!latestCleanup?.kinds?.some((item) => item.kind === kind && item.bytes > 0)) {
+      continue
+    }
+    try {
+      const done = JSON.parse(await native.cleanupEmptyAuto(kind)) as Emptied
+      takeOffShown(kind, done.freed)
+      if (done.freed > 0) {
+        freed.push({ kind, bytes: done.freed })
+      }
+    } catch (error) {
+      console.error('auto empty:', kind, error)
+    }
+  }
+  if (freed.length === 0) {
+    return
+  }
+  const gb = (bytes: number) => `${(bytes / 1024 ** 3).toFixed(1)} GB`
+  const notice = new Notification({
+    title: t('autoEmpty.title', { size: gb(freed.reduce((sum, part) => sum + part.bytes, 0)) }),
+    body: freed.map((part) => `${t(`disk.${part.kind}`)} ${gb(part.bytes)}`).join(', ')
+  })
+  notice.on('click', () => {
+    if (!panel?.isVisible()) {
+      togglePanel()
+    }
+  })
+  notice.show()
+  measureNow?.()
+}
+
+/** Takes freed bytes off the shown numbers, since the next measurement takes minutes. */
+function takeOffShown(kind: string, freed: number): void {
+  latestCleanup = latestCleanup && {
+    ...latestCleanup,
+    total: Math.max(0, latestCleanup.total - freed),
+    kinds: latestCleanup.kinds?.map((item) =>
+      item.kind === kind ? { ...item, bytes: Math.max(0, item.bytes - freed) } : item
+    )
   }
 }
 
@@ -542,14 +600,7 @@ async function emptyKind(kind: string): Promise<Emptied> {
     throw new Error('nothing to empty')
   }
   const done = JSON.parse(await native.cleanupEmpty(kind)) as Emptied
-  // Why: the next measurement takes minutes, so the freed bytes come off the shown numbers right away.
-  latestCleanup = latestCleanup && {
-    ...latestCleanup,
-    total: Math.max(0, latestCleanup.total - done.freed),
-    kinds: latestCleanup.kinds?.map((item) =>
-      item.kind === kind ? { ...item, bytes: Math.max(0, item.bytes - done.freed) } : item
-    )
-  }
+  takeOffShown(kind, done.freed)
   measureNow?.()
   return done
 }

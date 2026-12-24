@@ -208,5 +208,6 @@
   "account.nicknameLong": "昵称最多 30 个字符。",
   "account.save": "保存",
   "account.saved": "已保存",
-  "account.network": "无法连接服务器，请稍后再试。"
+  "account.network": "无法连接服务器，请稍后再试。",
+  "autoEmpty.title": "磁盘快满了，已自动清理 {{size}}"
 }

@@ -208,5 +208,6 @@
   "account.nicknameLong": "Biệt danh tối đa 30 ký tự.",
   "account.save": "Lưu",
   "account.saved": "Đã lưu",
-  "account.network": "Không kết nối được máy chủ. Hãy thử lại sau giây lát."
+  "account.network": "Không kết nối được máy chủ. Hãy thử lại sau giây lát.",
+  "autoEmpty.title": "Ổ đĩa gần đầy: đã tự động giải phóng {{size}}"
 }

@@ -212,5 +212,6 @@
   "account.nicknameLong": "Lempinimessä voi olla enintään 30 merkkiä.",
   "account.save": "Tallenna",
   "account.saved": "Tallennettu",
-  "account.network": "Palvelimeen ei saatu yhteyttä. Yritä hetken päästä uudelleen."
+  "account.network": "Palvelimeen ei saatu yhteyttä. Yritä hetken päästä uudelleen.",
+  "autoEmpty.title": "Levy lähes täynnä: {{size}} vapautettiin automaattisesti"
 }

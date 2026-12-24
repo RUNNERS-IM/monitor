@@ -208,5 +208,6 @@
   "account.nicknameLong": "暱稱最多 30 個字元。",
   "account.save": "儲存",
   "account.saved": "已儲存",
-  "account.network": "無法連線到伺服器，請稍後再試。"
+  "account.network": "無法連線到伺服器，請稍後再試。",
+  "autoEmpty.title": "磁碟快滿了，已自動清理 {{size}}"
 }

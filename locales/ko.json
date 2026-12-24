@@ -208,5 +208,6 @@
   "account.nicknameLong": "닉네임은 30자까지 쓸 수 있습니다.",
   "account.save": "저장",
   "account.saved": "저장됨",
-  "account.network": "서버에 연결하지 못했습니다. 잠시 뒤 다시 해 보세요."
+  "account.network": "서버에 연결하지 못했습니다. 잠시 뒤 다시 해 보세요.",
+  "autoEmpty.title": "디스크가 거의 차서 {{size}}를 자동으로 비웠습니다"
 }

@@ -211,5 +211,6 @@
   "account.nicknameLong": "El apodo puede tener hasta 30 caracteres.",
   "account.save": "Guardar",
   "account.saved": "Guardado",
-  "account.network": "No se pudo llegar al servidor. Inténtalo de nuevo en un momento."
+  "account.network": "No se pudo llegar al servidor. Inténtalo de nuevo en un momento.",
+  "autoEmpty.title": "Disco casi lleno: se liberaron {{size}} automáticamente"
 }

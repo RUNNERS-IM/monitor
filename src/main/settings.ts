@@ -20,6 +20,9 @@ export type Settings = {
   showTrayIcon?: boolean
   /** 저절로 깔려고 받아 둔 판(kit updates.ts). 다음에 열 때 한 번 「업데이트했습니다」를 보이고 지운다. */
   updateReady?: { version: string; notes: string[] | null } | null
+  /** When (Unix ms) Monitor last emptied the disk by itself (index.ts autoEmpty). Why: once every six hours at most,
+   *  even across restarts, so a disk that stays full is not walked and emptied again every half hour. */
+  autoEmptiedAt?: number
   /** This computer's id on the relay (src/main/relay.ts), made once so phones keep seeing the same computer. */
   deviceId?: string
 }

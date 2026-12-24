@@ -208,5 +208,6 @@
   "account.nicknameLong": "Takma ad en fazla 30 karakter olabilir.",
   "account.save": "Kaydet",
   "account.saved": "Kaydedildi",
-  "account.network": "Sunucuya ulaşılamadı. Biraz sonra yeniden deneyin."
+  "account.network": "Sunucuya ulaşılamadı. Biraz sonra yeniden deneyin.",
+  "autoEmpty.title": "Disk neredeyse dolu: {{size}} otomatik olarak boşaltıldı"
 }

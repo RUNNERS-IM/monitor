@@ -212,5 +212,6 @@
   "account.nicknameLong": "Il nickname può avere al massimo 30 caratteri.",
   "account.save": "Salva",
   "account.saved": "Salvato",
-  "account.network": "Impossibile raggiungere il server. Riprova tra poco."
+  "account.network": "Impossibile raggiungere il server. Riprova tra poco.",
+  "autoEmpty.title": "Disco quasi pieno: liberati automaticamente {{size}}"
 }
