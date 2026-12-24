@@ -211,5 +211,6 @@
   "account.nicknameLong": "Pseudonim może mieć najwyżej 30 znaków.",
   "account.save": "Zapisz",
   "account.saved": "Zapisano",
-  "account.network": "Nie udało się połączyć z serwerem. Spróbuj za chwilę."
+  "account.network": "Nie udało się połączyć z serwerem. Spróbuj za chwilę.",
+  "autoEmpty.title": "Dysk prawie pełny: automatycznie zwolniono {{size}}"
 }

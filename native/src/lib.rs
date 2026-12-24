@@ -193,6 +193,32 @@ pub fn cleanup_empty(kind: String) -> AsyncTask<Work> {
     })
 }
 
+/// What Monitor empties by itself when the disk is nearly full: one kind of `cleanup::AUTO_KINDS`, keeping build and
+/// package folders of projects opened within a month and simulators used within a month. Resolves like `cleanup_empty`.
+#[napi(ts_return_type = "Promise<string>")]
+pub fn cleanup_empty_auto(kind: String) -> AsyncTask<Work> {
+    Work::new(move || {
+        if !cleanup::AUTO_KINDS.contains(&kind.as_str()) {
+            return Err(format!("not emptied by itself: {kind}"));
+        }
+        std::thread::spawn(move || {
+            cleanup::run_in_background();
+            to_json(&cleanup::empty_auto(&kind))
+        })
+        .join()
+        .map_err(|_| "emptying stopped".to_owned())?
+    })
+}
+
+/// The kinds Monitor empties by itself, in the order it empties them.
+#[napi]
+pub fn cleanup_auto_kinds() -> Vec<String> {
+    cleanup::AUTO_KINDS
+        .iter()
+        .map(|kind| kind.to_string())
+        .collect()
+}
+
 #[napi]
 pub fn cleanup_save(path: String, json: String) -> Result<()> {
     let found: cleanup::Cleanup =

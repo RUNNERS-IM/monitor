@@ -101,7 +101,8 @@ pub fn measure(kind: &str, home: &Path) -> u64 {
 }
 
 /// Deletes what `kind` may lose now; the parts left because they were in use are kept with reason `inUse`.
-pub fn empty(kind: &str, home: &Path) -> Emptied {
+/// `auto` is Monitor emptying by itself: simulators used within `UNUSED_DAYS` then stay too, with reason `recent`.
+pub fn empty(kind: &str, home: &Path, auto: bool) -> Emptied {
     let mut done = Emptied::default();
     match kind {
         "trash" if cfg!(target_os = "macos") => done.freed = remove_inside(&home.join(".Trash")),
@@ -119,6 +120,10 @@ pub fn empty(kind: &str, home: &Path) -> Emptied {
             for device in simulators(home) {
                 if device.booted {
                     done.keep(folder_size(&device.data), "inUse");
+                    continue;
+                }
+                if auto && !unused_since(&device.data) {
+                    done.keep(folder_size(&device.data), "recent");
                     continue;
                 }
                 let before = folder_size(&device.data);
@@ -535,7 +540,7 @@ mod tests {
             ],
         );
         assert!(measure("vms", &home) >= 1 << 20);
-        let done = empty("vms", &home);
+        let done = empty("vms", &home, false);
         assert!(done.freed >= 1 << 20);
         assert!(!home.join(".lima/old").exists());
         assert!(home.join(".lima/new").exists() && home.join(".lima/_config").exists());
@@ -564,7 +569,7 @@ mod tests {
             format!("bplist00 assetID {}", set.to_lowercase()),
         )
         .unwrap();
-        let done = empty("wallpapers", &home);
+        let done = empty("wallpapers", &home, false);
         assert_eq!(done.skipped, 1);
         assert_eq!(done.kept_reason, Some("inUse"));
         assert!(done.kept >= 4096);

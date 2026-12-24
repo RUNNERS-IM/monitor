@@ -208,5 +208,6 @@
   "account.nicknameLong": "Nama panggilan paling banyak 30 karakter.",
   "account.save": "Simpan",
   "account.saved": "Tersimpan",
-  "account.network": "Tidak dapat menjangkau server. Coba lagi sebentar lagi."
+  "account.network": "Tidak dapat menjangkau server. Coba lagi sebentar lagi.",
+  "autoEmpty.title": "Disk hampir penuh: {{size}} dikosongkan otomatis"
 }

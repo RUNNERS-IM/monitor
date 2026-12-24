@@ -212,5 +212,6 @@
   "account.nicknameLong": "Ein Spitzname darf höchstens 30 Zeichen haben.",
   "account.save": "Sichern",
   "account.saved": "Gesichert",
-  "account.network": "Der Server ist nicht erreichbar. Versuche es gleich noch einmal."
+  "account.network": "Der Server ist nicht erreichbar. Versuche es gleich noch einmal.",
+  "autoEmpty.title": "Festplatte fast voll: {{size}} automatisch freigegeben"
 }

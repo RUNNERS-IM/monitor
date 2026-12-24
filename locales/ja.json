@@ -208,5 +208,6 @@
   "account.nicknameLong": "ニックネームは30文字までです。",
   "account.save": "保存",
   "account.saved": "保存しました",
-  "account.network": "サーバーに接続できませんでした。しばらくしてからもう一度お試しください。"
+  "account.network": "サーバーに接続できませんでした。しばらくしてからもう一度お試しください。",
+  "autoEmpty.title": "ディスクがほぼいっぱいのため {{size}} を自動で空けました"
 }

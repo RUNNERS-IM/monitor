@@ -212,5 +212,6 @@
   "account.nicknameLong": "Un pseudo peut contenir 30 caractères au maximum.",
   "account.save": "Enregistrer",
   "account.saved": "Enregistré",
-  "account.network": "Impossible de joindre le serveur. Réessayez dans un instant."
+  "account.network": "Impossible de joindre le serveur. Réessayez dans un instant.",
+  "autoEmpty.title": "Disque presque plein : {{size}} libérés automatiquement"
 }

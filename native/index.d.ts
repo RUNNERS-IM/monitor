@@ -39,6 +39,12 @@ export declare function canLabel(): boolean
  */
 export declare function cleanupEmpty(kind: string): Promise<string>
 
+/**
+ * What Monitor empties by itself when the disk is nearly full: one kind of `cleanup::AUTO_KINDS`, keeping build and
+ * package folders of projects opened within a month and simulators used within a month. Resolves like `cleanup_empty`.
+ */
+export declare function cleanupEmptyAuto(kind: string): Promise<string>
+
 /** The last cleanup result saved in `path`, as JSON, or null when there is none. */
 export declare function cleanupLoad(path: string): string | null
 
@@ -50,6 +56,9 @@ export declare function cleanupLoad(path: string): string | null
 export declare function cleanupMeasure(progressPath?: string | undefined | null): Promise<string>
 
 export declare function cleanupSave(path: string, json: string): void
+
+/** The kinds Monitor empties by itself, in the order it empties them. */
+export declare function cleanupAutoKinds(): Array<string>
 
 /** Called when Monitor quits: the folder walk stops at its next entry and `cleanup_measure` rejects within a second. */
 export declare function cleanupStop(): void

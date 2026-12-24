@@ -211,5 +211,6 @@
   "account.nicknameLong": "O apelido pode ter até 30 caracteres.",
   "account.save": "Salvar",
   "account.saved": "Salvo",
-  "account.network": "Não foi possível alcançar o servidor. Tente de novo em instantes."
+  "account.network": "Não foi possível alcançar o servidor. Tente de novo em instantes.",
+  "autoEmpty.title": "Disco quase cheio: {{size}} liberados automaticamente"
 }
