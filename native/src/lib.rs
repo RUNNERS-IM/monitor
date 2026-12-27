@@ -10,6 +10,7 @@ mod demo;
 mod extra;
 mod front;
 mod process_groups;
+mod prune;
 mod snapshot;
 
 use std::path::Path;
@@ -208,6 +209,21 @@ pub fn cleanup_empty_auto(kind: String) -> AsyncTask<Work> {
         })
         .join()
         .map_err(|_| "emptying stopped".to_owned())?
+    })
+}
+
+/// After emptying by itself, while the disk stays at least `prune::FULL_PERCENT` full: runs pnpm, uv, Yarn and npm's
+/// own clean-up commands and resolves with `[{tool, bytes}]` for the tools that freed space. Background priority, like
+/// `cleanup_empty_auto`.
+#[napi(ts_return_type = "Promise<string>")]
+pub fn cleanup_prune_tools() -> AsyncTask<Work> {
+    Work::new(move || {
+        std::thread::spawn(move || {
+            cleanup::run_in_background();
+            to_json(&prune::run())
+        })
+        .join()
+        .map_err(|_| "pruning stopped".to_owned())?
     })
 }
 
