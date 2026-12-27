@@ -1,6 +1,6 @@
 {
   "name": "monitor",
-  "version": "2.6.122701",
+  "version": "2.6.122702",
   "private": true,
   "description": "Watch CPU, memory, disk and claude sessions from the menu bar",
   "homepage": "https://github.com/RUNNERS-IM/monitor",
