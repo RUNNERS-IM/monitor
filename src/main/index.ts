@@ -520,13 +520,32 @@ async function autoEmpty(): Promise<void> {
       console.error('auto empty:', kind, error)
     }
   }
-  if (freed.length === 0) {
+  // Why: caches used within a week stay above, and the download caches of pnpm, uv, Yarn and npm are used every day, so
+  // the disk went down only 1 to 2% (user choice 1B, 2026-12-27). The native side runs each tool's own clean-up command
+  // only while the disk is still at least 90% full.
+  const tools: { kind: string; bytes: number }[] = []
+  try {
+    for (const part of JSON.parse(await native.cleanupPruneTools()) as {
+      tool: string
+      bytes: number
+    }[]) {
+      tools.push({ kind: part.tool, bytes: part.bytes })
+    }
+  } catch (error) {
+    console.error('auto empty: tools', error)
+  }
+  if (freed.length === 0 && tools.length === 0) {
     return
   }
   const gb = (bytes: number) => `${(bytes / 1024 ** 3).toFixed(1)} GB`
+  const parts = [
+    ...freed.map((part) => ({ label: t(`disk.${part.kind}`), bytes: part.bytes })),
+    // Why the tool's own name: pnpm, uv, Yarn and npm read the same in every language.
+    ...tools.map((part) => ({ label: part.kind, bytes: part.bytes }))
+  ]
   const notice = new Notification({
-    title: t('autoEmpty.title', { size: gb(freed.reduce((sum, part) => sum + part.bytes, 0)) }),
-    body: freed.map((part) => `${t(`disk.${part.kind}`)} ${gb(part.bytes)}`).join(', ')
+    title: t('autoEmpty.title', { size: gb(parts.reduce((sum, part) => sum + part.bytes, 0)) }),
+    body: parts.map((part) => `${part.label} ${gb(part.bytes)}`).join(', ')
   })
   notice.on('click', () => {
     if (!panel?.isVisible()) {
