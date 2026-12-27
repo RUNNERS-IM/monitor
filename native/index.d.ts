@@ -45,6 +45,13 @@ export declare function cleanupEmpty(kind: string): Promise<string>
  */
 export declare function cleanupEmptyAuto(kind: string): Promise<string>
 
+/**
+ * After emptying by itself, while the disk stays at least `prune::FULL_PERCENT` full: runs pnpm, uv, Yarn and npm's
+ * own clean-up commands and resolves with `[{tool, bytes}]` for the tools that freed space. Background priority, like
+ * `cleanup_empty_auto`.
+ */
+export declare function cleanupPruneTools(): Promise<string>
+
 /** The last cleanup result saved in `path`, as JSON, or null when there is none. */
 export declare function cleanupLoad(path: string): string | null
 
