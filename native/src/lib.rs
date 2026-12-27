@@ -189,8 +189,8 @@ pub fn cleanup_empty(kind: String) -> AsyncTask<Work> {
         // far more while builds run, so a pnpm store of a million files kept the button busy for many minutes.
         // Monitor emptying by itself (`cleanup_empty_auto`) stays at background priority.
         std::thread::spawn(move || to_json(&cleanup::empty(&kind)))
-        .join()
-        .map_err(|_| "emptying stopped".to_owned())?
+            .join()
+            .map_err(|_| "emptying stopped".to_owned())?
     })
 }
 
