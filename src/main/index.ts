@@ -525,7 +525,10 @@ async function autoEmpty(): Promise<void> {
   // only while the disk is still at least 90% full.
   const tools: { kind: string; bytes: number }[] = []
   try {
-    for (const part of JSON.parse(await native.cleanupPruneTools()) as { tool: string; bytes: number }[]) {
+    for (const part of JSON.parse(await native.cleanupPruneTools()) as {
+      tool: string
+      bytes: number
+    }[]) {
       tools.push({ kind: part.tool, bytes: part.bytes })
     }
   } catch (error) {
