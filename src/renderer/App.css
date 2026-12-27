@@ -380,10 +380,9 @@ body,
   margin-bottom: 0;
 }
 
+/* Why no line: the user does not want dividers (2026-12-21), so the group list is set apart by space alone. */
 .process-groups {
-  border-top: 1px solid var(--r-border);
-  margin-top: 7px;
-  padding-top: 4px;
+  margin-top: 12px;
 }
 
 .process-groups h3 {
@@ -445,5 +444,11 @@ body,
 }
 
 html[data-translucent='false'] body:has(.panel[data-account-expanded]) {
+  background: transparent;
+}
+
+/* Why: the user does not want dividers (2026-12-21). The kit's separator keeps its height and margins, so the blocks
+ * (sign-in, computer name, readings, settings, quit) stay apart by the same space without a drawn line. */
+.panel .rm-separator {
   background: transparent;
 }
