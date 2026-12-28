@@ -1,5 +1,5 @@
 // The tray panel, laid out like Split's macOS menu (runners-menu.css, copied from runners-app-kit/desktop): a heading line with the computer's name,
-// the five summary rows (each opens its details in a box below it), "why it is slow" on top while the computer is
+// the five summary rows (each opens its details in a box below it), "worth doing now" under them while the computer is
 // slow, then the menu commands. It is the one menu people use; the right-click native menu holds the same commands.
 import { LogOut as AccountLogOut, Settings as AccountSettings } from 'lucide-react'
 import type { CSSProperties } from 'react'
@@ -806,17 +806,6 @@ function App() {
         // badge of its own (decision 2026-12-14 "[MONITOR] 개발 - 경고 배지 두 번" 1B).
       />
       <div className="rm-separator" />
-      {snap.suggestions.length > 0 && (
-        <section className="suggest" aria-label={t('suggest.title')}>
-          <div className="suggest-title">{t('suggest.title')}</div>
-          {snap.suggestions.map((item) => (
-            <SuggestionLine
-              key={item.action === 'quit' ? `quit-${item.name}` : `empty-${item.kind}`}
-              item={item}
-            />
-          ))}
-        </section>
-      )}
       <SummaryRow
         icon={Cpu}
         label={t('panel.cpu')}
@@ -937,6 +926,18 @@ function App() {
           <Row key={item.path} text={item.path} state={formatGb(item.bytes)} tone="quiet" />
         ))}
       </SummaryRow>
+      {/* Why: 상태 수치(CPU · 메모리)를 먼저 읽고, 끄기 추천은 그 아래에서 본다(2026-12-28 [PROGRAM] 검수, 규칙 8A). */}
+      {snap.suggestions.length > 0 && (
+        <section className="suggest" aria-label={t('suggest.title')}>
+          <div className="suggest-title">{t('suggest.title')}</div>
+          {snap.suggestions.map((item) => (
+            <SuggestionLine
+              key={item.action === 'quit' ? `quit-${item.name}` : `empty-${item.kind}`}
+              item={item}
+            />
+          ))}
+        </section>
+      )}
       {others && others.length > 0 && <OthersRow peers={others} />}
       <div className="rm-separator" />
       <Commands />
