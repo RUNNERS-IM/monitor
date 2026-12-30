@@ -533,8 +533,10 @@ export default function Computers() {
         )}
       </header>
       {signedOut && (
-        <section className="c-state">
-          <img className="c-state-pic" src={pandaSignIn} alt="" draggable={false} />
+        // Why: 큰 안내 칸이 이 컴퓨터 수치를 창 아래로 밀어, 계정 탭처럼 한 줄로 둔다
+        // (2026-12-31 「[MONITOR] 개발 - 모든 컴퓨터 탭 로그인 안내 칸 크기」 1B).
+        <section className="c-state c-signin">
+          <img className="c-signin-pic" src={pandaSignIn} alt="" draggable={false} />
           <b className="c-state-title">{t('computers.signedOutTitle')}</b>
           <button type="button" className="rw-button default" onClick={() => setSigningIn(true)}>
             {t('account.signIn')}

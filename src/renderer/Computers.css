@@ -40,6 +40,21 @@
   height: 96px;
   object-fit: contain;
 }
+.c-state.c-signin {
+  flex-direction: row;
+  gap: 12px;
+  padding: 12px var(--rw-pad);
+  text-align: start;
+}
+.c-signin-pic {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+}
+.c-signin .c-state-title {
+  flex: 1;
+}
 .c-state-title {
   font-size: 15px;
   font-weight: 600;
