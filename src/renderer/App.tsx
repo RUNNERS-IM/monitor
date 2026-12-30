@@ -4,7 +4,6 @@
 import { LogOut as AccountLogOut, Settings as AccountSettings } from 'lucide-react'
 import type { CSSProperties } from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ProcessGroups } from './ProcessGroups'
 import {
   ChevronDown,
   ChevronRight,
@@ -851,7 +850,6 @@ function App() {
         {snap.swapUsed > 0 && (
           <div className="rm-note">{t('slow.swap', { size: formatGb(snap.swapUsed) })}</div>
         )}
-        <ProcessGroups groups={snap.processGroups} />
       </SummaryRow>
       <SummaryRow
         icon={HardDrive}
