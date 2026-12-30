@@ -1,7 +1,7 @@
 ## 한국어
 
-- 메뉴 막대 창에서 CPU · 메모리 같은 상태 수치를 맨 위에 두고, 「지금 하면 좋은 것」은 그 아래로 옮겼습니다.
+- 로그인 창 · 계정 메뉴 · 빈 목록에 나오는 판다 그림을 RUNNERS 앱 모두 같은 새 그림으로 바꿨습니다.
 
 ## English
 
-- The menu bar panel now shows CPU, memory and the other readings first, with "Worth doing now" below them.
+- The panda pictures in the sign-in window, account menu and empty lists now use the same new artwork across RUNNERS apps.
