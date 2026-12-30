@@ -36,7 +36,13 @@ function Group({ group }: { group: ProcessGroup }) {
           <bdi>{number.format(group.count)}</bdi>
         </span>
         <span>{usage(group)}</span>
-        <ChevronDown size={13} aria-hidden style={{ rotate: open ? '180deg' : undefined }} />
+        <ChevronDown
+          size={12}
+          strokeWidth={1.5}
+          className="chevron"
+          aria-hidden
+          style={{ rotate: open ? '180deg' : undefined }}
+        />
       </button>
       {open && (
         <ul className="process-group-items">
