@@ -230,7 +230,12 @@
   margin-bottom: 12px;
   padding: 8px 10px;
   border-radius: var(--rw-small-radius);
-  background: var(--rw-control-bg);
+  /* Why: 메뉴 막대 창의 「지금 하면 좋은 것」과 같은 주황 16% 칠로, 두 곳에서 같은 칸으로 읽히게 한다. */
+  background: color-mix(in srgb, var(--r-warning) 16%, transparent);
+}
+.c-suggest > .c-sec {
+  color: var(--r-warning-text);
+  font-weight: 600;
 }
 .c-suggest .c-line {
   padding: 3px 0;
