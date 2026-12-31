@@ -38,7 +38,7 @@
 brew install --cask runners-im/tap/monitor
 ```
 
-또는 [Releases](https://github.com/RUNNERS-IM/monitor/releases/latest) 에서 `Monitor-<버전>-mac-arm64.dmg`(Apple silicon) 나 `-mac-x64.dmg`(Intel) 를 받습니다. 윈도우(`-setup.exe`, 아직 코드 서명 없음)와 리눅스(`.AppImage` · `.deb` · `.rpm`) 판도 같은 곳에 있습니다.
+또는 [Monitor](https://runners.im/monitor) 에서 `Monitor-<버전>-mac-arm64.dmg`(Apple silicon) 나 `-mac-x64.dmg`(Intel) 를 받습니다. 윈도우(`-setup.exe`, 아직 코드 서명 없음)와 리눅스(`.AppImage` · `.deb` · `.rpm`) 판도 같은 곳에 있습니다.
 
 Monitor 는 Dock 아이콘 없이 메뉴 막대에만 있습니다. 한 번 열어 두면 그다음부터 로그인할 때 저절로 켜지고, 하루에 한 번 새 버전을 확인합니다. 둘 다 설정 › 일반에서 끌 수 있습니다.
 
