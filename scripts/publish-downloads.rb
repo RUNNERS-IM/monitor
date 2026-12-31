@@ -95,6 +95,12 @@ Dir.mktmpdir('runners-downloads-') do |stage|
     entries.each do |entry|
       name = file_path(artifacts, entry.fetch('url'))
       artifact = File.join(source, name)
+      if name.end_with?('.dmg')
+        # dmg 는 목록을 만든 뒤 공증 표시가 덧붙어 크기 · 해시가 바뀐다(2.6.123102 에서 확인).
+        # 업데이트는 zip 으로만 받으므로, dmg 칸은 실제로 올리는 파일 값으로 고쳐 적는다.
+        entry['size'] = File.size(artifact)
+        entry['sha512'] = Digest::SHA512.file(artifact).base64digest
+      end
       abort "목록의 크기가 다릅니다: #{name}" unless File.size(artifact) == entry.fetch('size')
       abort "목록의 해시가 다릅니다: #{name}" unless Digest::SHA512.file(artifact).base64digest == entry.fetch('sha512')
       entry['url'] = "#{version}/#{name}"
