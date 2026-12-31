@@ -38,7 +38,7 @@
 brew install --cask runners-im/tap/monitor
 ```
 
-Or download the latest `Monitor-<version>-mac-arm64.dmg` (Apple silicon) or `-mac-x64.dmg` (Intel) from [Releases](https://github.com/RUNNERS-IM/monitor/releases/latest). Windows (`-setup.exe`, not code-signed yet) and Linux (`.AppImage` · `.deb` · `.rpm`) builds are on the same page.
+Or download the latest `Monitor-<version>-mac-arm64.dmg` (Apple silicon) or `-mac-x64.dmg` (Intel) from [Monitor](https://runners.im/monitor). Windows (`-setup.exe`, not code-signed yet) and Linux (`.AppImage` · `.deb` · `.rpm`) builds are on the same page.
 
 Monitor lives in the menu bar only, with no Dock icon. Open it once; after that it starts at login and checks for updates once a day. Both can be turned off in Settings › General.
 

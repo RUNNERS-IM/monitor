@@ -10,7 +10,7 @@ export type Settings = {
   updateLaterOn: string | null
   /** The day (`Sat Oct 31 2026`) each slow-computer notice was last shown. Why: once a day, even across restarts. */
   noticedOn: Partial<Record<'memory' | 'cpu' | 'heat', string>>
-  /** When (Unix ms) the daily update check last reached GitHub. Why: a timer stops while the Mac sleeps, so a laptop kept
+  /** When (Unix ms) the daily update check last reached the download server. Why: a timer stops while the Mac sleeps, so a laptop kept
    *  closed went days without a check; this lets launch and wake check when a day has passed. */
   updateCheckedAt?: number
   /** 2.6.120501 까지의 판이 남긴 러너 멈춤 기록. 지금은 쓰지 않고 켤 때 지운다(forgetOldSettings).
