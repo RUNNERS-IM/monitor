@@ -1,7 +1,9 @@
 // The tray panel, laid out like Split's macOS menu (runners-menu.css, copied from runners-app-kit/desktop): a heading line with the computer's name,
-// the five summary rows (each opens its details in a box below it), "why it is slow" on top while the computer is
+// the five summary rows (each opens its details in a box below it), "worth doing now" under them while the computer is
 // slow, then the menu commands. It is the one menu people use; the right-click native menu holds the same commands.
-import { useEffect, useRef, useState } from 'react'
+import { LogOut as AccountLogOut, Settings as AccountSettings } from 'lucide-react'
+import type { CSSProperties } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ChevronDown,
   ChevronRight,
@@ -14,7 +16,6 @@ import {
   Settings as SettingsIcon,
   SquareTerminal,
   SquareX,
-  Workflow,
   type LucideIcon
 } from 'lucide-react'
 import { cleanError, formatDuration, formatGb } from './format'
@@ -22,9 +23,9 @@ import { locale, t } from './i18n'
 import * as native from './native'
 import { platform } from './os'
 import type { AccountState, CleanupKind, MenuCommand, Peer, QuitReport } from './native'
-import { RunnersMark } from './runners-account/runners-account'
 import { MenuHead } from './runners-account/runners-menu'
-import panda from './runners-account/assets/panda/face.webp'
+import { MenuAccountRow, type MenuAccountState } from './runners-account/runners-menu-account'
+import type { MenuAccountLocale } from './runners-account/runners-menu-account-text'
 import './runners-account/runners-account.css'
 import type { AppUse, Cleanup, Pressure, QuitKind, Snapshot, Suggestion } from './types'
 import './runners-account/runners-menu.css'
@@ -44,8 +45,6 @@ const ICON_STROKE = 1.5
 const ICON_SIZE = 16
 // Why: apps under this share are noise next to the one actually loading the computer.
 const MIN_TOP_CPU = 1
-// Why: Spotlight indexing shows up as these processes and is a common cause of a slow Mac with big source folders.
-const SPOTLIGHT = /^(mds|mds_stores|mdworker|mdworker_shared)$/i
 
 function percent(used: number, total: number): number {
   return total === 0 ? 0 : (used * 100) / total
@@ -201,60 +200,70 @@ function SummaryRow({
   )
 }
 
-/** The panel's top line: the RUNNERS account. Signed out, it opens Settings' Computers tab with the sign-in sheet;
- *  signed in, it shows the nickname (or the email) with the badge and how the connection stands, and opens the same window
- *  (shared decision 2026-11-05 "네 앱 계정 · 연결 통일" 2A: one way in, the same look in the four apps). */
-function AccountRow() {
+function AccountRow({
+  open,
+  side,
+  toggle
+}: {
+  open: boolean
+  side?: 'left' | 'right'
+  toggle: (open: boolean) => void
+}) {
   const [state, setState] = useState<AccountState | null>(null)
-  useEffect(() => {
-    void native.account().then(setState)
-    return native.onAccount(setState)
+  const [failed, setFailed] = useState(false)
+  const read = useCallback(() => {
+    setFailed(false)
+    void native.account().then(setState, () => setFailed(true))
   }, [])
-  if (!state) {
-    return null
-  }
-  if (!state.email) {
-    return (
-      <button
-        type="button"
-        className="rm-item summary-row account-row"
-        onClick={() => void native.openComputers(true)}
-      >
-        <span className="account-mark" aria-hidden>
-          <RunnersMark size={16} />
-        </span>
-        <span className="rm-label">{t('account.signInLine')}</span>
-        <span className="rm-trailing">
-          <ChevronRight size={12} strokeWidth={ICON_STROKE} className="chevron" aria-hidden />
-        </span>
-      </button>
-    )
-  }
-  const status =
-    state.status === 'connected'
-      ? null
-      : t(`account.status.${state.status === 'elsewhere' ? 'elsewhere' : 'connecting'}`)
+  useEffect(() => {
+    read()
+    const stopAccount = native.onAccount((next) => {
+      setFailed(false)
+      setState(next)
+    })
+    const stopShown = native.onShown(read)
+    return () => {
+      stopAccount()
+      stopShown()
+    }
+  }, [read])
+  const account: MenuAccountState = failed
+    ? { status: 'failed' }
+    : !state
+      ? { status: 'checking' }
+      : !state.email
+        ? { status: 'signed-out' }
+        : {
+            status: 'signed-in',
+            email: state.email,
+            nickname: state.nickname ?? undefined,
+            sharedLogin: state.sharedLogin
+          }
   return (
-    <button
-      type="button"
-      className="rm-item summary-row account-row"
-      onClick={() => void native.openComputers()}
-    >
-      <span className="ra-badge account-badge" aria-hidden>
-        <img src={panda} alt="" draggable={false} />
-      </span>
-      <span className="rm-label">{state.nickname ?? state.email}</span>
-      <span className="rm-trailing">
-        {status && (
-          <span className={`value ${state.status === 'elsewhere' ? 'rm-high' : ''}`}>{status}</span>
-        )}
-        <ChevronRight size={12} strokeWidth={ICON_STROKE} className="chevron" aria-hidden />
-      </span>
-    </button>
+    <MenuAccountRow
+      state={account}
+      locale={locale as MenuAccountLocale}
+      open={open}
+      side={side}
+      onOpenChange={toggle}
+      onSignIn={() => void native.openComputers(true)}
+      onRetry={read}
+      onSettings={() => void native.openAccountSettings()}
+      onSignOut={() => void native.signOut().then(read, () => setFailed(true))}
+      trailing={
+        state?.email &&
+        state.status !== 'connected' && (
+          <span className={`value ${state.status === 'elsewhere' ? 'rm-high' : ''}`}>
+            {t(`account.status.${state.status === 'elsewhere' ? 'elsewhere' : 'connecting'}`)}
+          </span>
+        )
+      }
+      settingsIcon={<AccountSettings size={16} aria-hidden />}
+      signOutIcon={<AccountLogOut size={16} aria-hidden />}
+    />
   )
 }
 
-/** One line for the account's other computers: the slow ones by name, or that all are fine. Opens the window. */
 function OthersRow({ peers }: { peers: Peer[] }) {
   const slow = peers
     .filter((p) => p.usage && (p.usage.slowMemory || p.usage.slowCpu || p.usage.slowHeat))
@@ -299,24 +308,6 @@ function appState(app: AppUse, amount: string): string {
     return t('app.simulator', { amount })
   }
   return amount
-}
-
-/** How long ago, in the panel's language ("3시간 전", "3 hours ago"). Why: measuring now runs every six hours or
- *  less often, and a bare clock time ("22:10") did not say the number was from last night. */
-function formatAgo(unixSecs: number): string {
-  const secs = Math.max(0, Date.now() / 1000 - unixSecs)
-  const words = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
-  if (secs < 3600) {
-    return words.format(-Math.max(1, Math.round(secs / 60)), 'minute')
-  }
-  if (secs < 86400) {
-    return words.format(-Math.round(secs / 3600), 'hour')
-  }
-  return words.format(-Math.round(secs / 86400), 'day')
-}
-
-function formatClock(unixSecs: number): string {
-  return new Date(unixSecs * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 }
 
 // Why: one colour per app in the "who uses it" bar; claude keeps purple so it reads the same every time.
@@ -734,10 +725,29 @@ function App() {
       : null
   const [open, setOpen] = useState<Section | null>(debugOpen)
   const panelRef = useRef<HTMLElement>(null)
+  const revision = useRef(0)
+  const [accountMenu, setAccountMenu] =
+    useState<Awaited<ReturnType<typeof native.accountMenu>>>(null)
+  const toggleAccountMenu = useCallback((expand: boolean) => {
+    const request = ++revision.current
+    void native.accountMenu(expand).then((result) => {
+      if (request === revision.current) {
+        setAccountMenu(result)
+      }
+    })
+  }, [])
   useFitWindow(panelRef)
   // Why: every open starts folded, so the panel stays short (shared decision 2026-11-02 "[MONITOR] 패널 나누기" 1A);
-  // the reason a computer is slow shows in the heading badge and "Worth doing now" instead.
-  useEffect(() => native.onShown(() => setOpen(debugOpen)), [debugOpen])
+  // the reason a computer is slow shows in the memory row's badge and "Worth doing now" instead.
+  useEffect(
+    () =>
+      native.onShown(() => {
+        revision.current++
+        setAccountMenu(null)
+        setOpen(debugOpen)
+      }),
+    [debugOpen]
+  )
   const others = usePolling<Peer[]>(native.peers, PEERS_REFRESH_MS, shown)
 
   if (!snap) {
@@ -754,80 +764,47 @@ function App() {
     }
     setOpen((now) => (now === section ? null : section))
   }
-  const slow = snap.slowMemory || snap.slowCpu || snap.slowHeat
   const memory = percent(snap.memoryUsed, snap.memoryTotal)
   const disk = percent(snap.diskUsed, snap.diskTotal)
   const memoryTone = PRESSURE_LEVEL[snap.memoryPressure]
-  const spotlightBusy = snap.topCpu.some(
-    (app) => SPOTLIGHT.test(app.name) && app.cpuPercent >= MIN_TOP_CPU
-  )
   const cpuBreakdown = cpuParts(snap)
   const memoryBreakdown = memoryParts(snap)
-  // Why: a Mac app asks to save first, a dev server ends at once; the note says which the buttons above do.
-  const quitNote = (parts: Part[]) =>
-    (['app', 'process'] as const)
-      .filter((kind) => parts.some((part) => part.app?.quit === kind))
-      .map((kind) => (
-        <div key={kind} className="rm-note">
-          {t(kind === 'app' ? 'slow.quitNote' : 'slow.quitNoteProcess')}
-        </div>
-      ))
-  const working = snap.runners.filter((runner) => !runner.pausedUntil && !runner.off)
-  const idleRunners = working.filter((runner) => !runner.busy).length
-  const busyRunners = working.filter((runner) => runner.busy).length
-  const offRunners = snap.runners.filter((runner) => runner.off).length
   const people = snap.claudeSessions.filter((session) => session.human).length
   const jobs = snap.claudeSessions.length - people
   // Why: one way of counting for the summary, the open box and the memory row's "claude 세션 N개"; parts at zero are left
-  // out, so a Mac with no Claude and no runners shows no jobs row at all.
+  // out, so a Mac with no Claude and no heavy job shows no jobs row at all.
   const workValue = [
     ...(snap.heavyJob ? [t('summary.heavy')] : []),
     ...(people > 0 ? [t('summary.claude', { count: people })] : []),
-    ...(jobs > 0 ? [t('summary.background', { count: jobs })] : []),
-    // Why: 「러너 2 (빌드 1 · 대기 1)」은 영어 · 러시아어 등에서 줄 끝이 잘려 숫자가 안 보였다. 빌드 중인 수만 두고
-    // 대기 수는 펼친 칸의 러너 목록에서 본다.
-    ...(busyRunners > 0
-      ? [t('summary.runnersBusy', { count: busyRunners })]
-      : idleRunners > 0
-        ? [t('summary.runnersIdle', { count: idleRunners })]
-        : []),
-    ...(working.length === 0 && offRunners > 0
-      ? [t('summary.runnersOff', { count: offRunners })]
-      : [])
+    ...(jobs > 0 ? [t('summary.background', { count: jobs })] : [])
   ].join(' · ')
-  const status = snap.slowMemory ? 'slowMemory' : snap.slowCpu ? 'slowCpu' : 'slowHeat'
   const cpuTone = level(snap.cpuPercent)
   const diskTone = level(disk)
 
   return (
-    <main ref={panelRef} className="panel">
-      <AccountRow />
+    <main
+      ref={panelRef}
+      className="panel"
+      data-account-expanded={accountMenu ? '' : undefined}
+      style={
+        accountMenu
+          ? ({
+              marginLeft: accountMenu.offset,
+              '--rm-account-submenu-width': `${accountMenu.submenuWidth}px`
+            } as CSSProperties)
+          : undefined
+      }
+    >
+      <AccountRow open={!!accountMenu} side={accountMenu?.side} toggle={toggleAccountMenu} />
       <div className="rm-separator" />
       <MenuHead
         name={snap.host}
         // Why: 영어 · 독일어처럼 상태 배지가 긴 언어에서 「macOS 26.5 Tah…」로 잘려, 이름(Tahoe)은 빼고 판 번호만 둔다.
         sub={snap.os.replace(/^(macOS [\d.]+) \D.*$/, '$1')}
-        // Why: a "normal" badge on every open said nothing, so the badge shows only when something is wrong.
-        badge={
-          slow ? (
-            <span className={`badge ${snap.level === 'bad' ? 'full' : 'high'}`}>
-              {t(`status.${status}`)}
-            </span>
-          ) : undefined
-        }
+        // Why: the memory row's pressure badge and "Worth doing now" already say why it is slow, so the heading has no
+        // badge of its own (decision 2026-12-14 "[MONITOR] 개발 - 경고 배지 두 번" 1B).
       />
       <div className="rm-separator" />
-      {snap.suggestions.length > 0 && (
-        <section className="suggest" aria-label={t('suggest.title')}>
-          <div className="suggest-title">{t('suggest.title')}</div>
-          {snap.suggestions.map((item) => (
-            <SuggestionLine
-              key={item.action === 'quit' ? `quit-${item.name}` : `empty-${item.kind}`}
-              item={item}
-            />
-          ))}
-        </section>
-      )}
       <SummaryRow
         icon={Cpu}
         label={t('panel.cpu')}
@@ -846,8 +823,6 @@ function App() {
         <Breakdown {...cpuBreakdown} label={t('panel.cpu')} />
         {snap.slowCpu && <div className="rm-note">{t('slow.cpu')}</div>}
         {snap.slowHeat && <div className="rm-note">{t('slow.heat')}</div>}
-        {spotlightBusy && <div className="rm-note">{t('slow.spotlight')}</div>}
-        {quitNote(cpuBreakdown.parts)}
       </SummaryRow>
       <SummaryRow
         icon={MemoryStick}
@@ -875,7 +850,6 @@ function App() {
         {snap.swapUsed > 0 && (
           <div className="rm-note">{t('slow.swap', { size: formatGb(snap.swapUsed) })}</div>
         )}
-        {quitNote(memoryBreakdown.parts)}
       </SummaryRow>
       <SummaryRow
         icon={HardDrive}
@@ -891,9 +865,6 @@ function App() {
         </div>
         {/* Why no Empty here: the buttons sit on the cleanup row, where people look for what to delete. */}
         <Breakdown {...withoutEmpty(diskParts(snap, cleanup))} label={t('panel.disk')} />
-        <div className="rm-note">
-          {cleanup ? t('disk.cleanupNote') : t('panel.cleanupMeasuringNote')}
-        </div>
       </SummaryRow>
       {workValue && (
         <SummaryRow
@@ -910,7 +881,6 @@ function App() {
                 state={formatDuration(snap.heavyJob.runningSecs)}
                 tone="busy"
               />
-              <div className="rm-note">{t('panel.heavyNote')}</div>
               <div className="group-gap" />
             </>
           )}
@@ -933,41 +903,6 @@ function App() {
               tone={session.busy ? 'busy' : 'quiet'}
             />
           ))}
-          <div className="group-gap" />
-          <div className="rm-heading heading-icon">
-            <Workflow size={12} strokeWidth={ICON_STROKE} aria-hidden />
-            {t('panel.runner')}
-          </div>
-          {snap.runners.length === 0 && <div className="rm-note">{t('panel.runnerEmpty')}</div>}
-          {snap.runners.map((runner) =>
-            runner.off ? (
-              <Row key={runner.name} text={runner.name} state={t('runner.off')} tone="quiet" />
-            ) : runner.pausedUntil ? (
-              <Row
-                key={runner.name}
-                text={runner.name}
-                state={t('runner.paused', { time: formatClock(runner.pausedUntil) })}
-                tone="quiet"
-                action={{ label: t('runner.resume'), run: () => native.resumeRunner(runner.name) }}
-              />
-            ) : (
-              <Row
-                key={runner.name}
-                text={runner.name}
-                state={t(runner.busy ? 'runner.busy' : 'runner.idle')}
-                tone={runner.busy ? 'busy' : 'quiet'}
-                action={{
-                  label: t('runner.pause'),
-                  // Why: pausing a busy runner cancels its build, so it takes a second press that says so.
-                  confirm: runner.busy ? t('runner.pauseConfirm') : undefined,
-                  run: () => native.pauseRunner(runner.name)
-                }}
-              />
-            )
-          )}
-          {snap.runners.some((runner) => runner.busy && !runner.pausedUntil) && (
-            <div className="rm-note">{t('runner.pauseBusyNote')}</div>
-          )}
         </SummaryRow>
       )}
       <SummaryRow
@@ -988,12 +923,19 @@ function App() {
         {cleanup?.top.map((item) => (
           <Row key={item.path} text={item.path} state={formatGb(item.bytes)} tone="quiet" />
         ))}
-        <div className="rm-note">
-          {cleanup
-            ? t('panel.cleanupNote', { time: formatAgo(cleanup.measuredAt) })
-            : t('panel.cleanupMeasuringNote')}
-        </div>
       </SummaryRow>
+      {/* Why: 상태 수치(CPU · 메모리)를 먼저 읽고, 끄기 추천은 그 아래에서 본다(2026-12-28 [PROGRAM] 검수, 규칙 8A). */}
+      {snap.suggestions.length > 0 && (
+        <section className="suggest" aria-label={t('suggest.title')}>
+          <div className="suggest-title">{t('suggest.title')}</div>
+          {snap.suggestions.map((item) => (
+            <SuggestionLine
+              key={item.action === 'quit' ? `quit-${item.name}` : `empty-${item.kind}`}
+              item={item}
+            />
+          ))}
+        </section>
+      )}
       {others && others.length > 0 && <OthersRow peers={others} />}
       <div className="rm-separator" />
       <Commands />

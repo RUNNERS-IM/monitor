@@ -43,7 +43,7 @@ jobs:
   version:
     # 버전 올림 커밋이 다시 이 워크플로를 부르지 않게 막는다
     if: ${{ !contains(github.event.head_commit.message, '[skip ci]') }}
-    runs-on: [self-hosted, studio]
+    runs-on: [self-hosted, macOS, ARM64, m2-ultra-sun-1]
     outputs:
       version: ${{ steps.bump.outputs.version || steps.current.outputs.version }}
       sha: ${{ steps.bump.outputs.sha || github.sha }}
@@ -96,6 +96,7 @@ jobs:
     secrets: inherit
     with:
       os: ${{ matrix.os }}
+      sign_windows_update: ${{ github.event_name == 'push' || inputs.publish }}
       runner: ${{ matrix.runner }}
       builder: ${{ matrix.builder }}
       version: ${{ needs.version.outputs.version }}
@@ -137,12 +138,12 @@ jobs:
       !cancelled() && needs.version.result == 'success' && needs.build.result == 'success' &&
       (needs.build-mac.result == 'success' || needs.build-mac-studio.result == 'success') &&
       (github.event_name == 'push' || inputs.publish)
-    runs-on: [self-hosted, studio]
+    runs-on: [self-hosted, macOS, ARM64, m2-ultra-sun-1]
     permissions:
       contents: write
       id-token: write
     env:
-      DOWNLOAD_CF_ID: ${{ vars.DOWNLOAD_CF_ID }}
+      DOWNLOAD_CF_ID: ${{ vars.DOWNLOAD_CF_ID || 'E1PHT98LT5N4DG' }}
       VERSION: ${{ needs.version.outputs.version }}
       # Tauri 판은 latest.json 의 버전을 semver 로 읽어 자기 버전과 비교한다. 그래서 태그 모양(2.6.1030.2)이
       # 아니라 앱 안에 넣은 모양을 적는다(2026-11-05 부터는 둘이 같다: 2.6.110502).

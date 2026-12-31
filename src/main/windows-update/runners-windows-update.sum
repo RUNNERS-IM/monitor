@@ -1,0 +1,5 @@
+# runners-app-kit v0.1.59 e691a86. Do not edit these files here; change runners-app-kit and copy again.
+e22a4d4ecd82cbbe91bdc373c3af0476f6369bc4ea501f7412a43f72ed4e1e57  windows-update-signature.ts
+43db72a50c62819cc9f7b98c65f584268354cc0a286d9fd5b74f01db2f76512c  windows-update-guard.ts
+4aa34e433fdc145cd23ef946d2e21ed9227534d3578071b897890d6bfdda83db  sign-windows-update.mjs
+a5181c7bdcac658c9d414b6d343b37e528407165f151d1257844eb93b73312cf  check.mjs

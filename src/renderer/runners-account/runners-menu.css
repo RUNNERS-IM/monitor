@@ -48,7 +48,7 @@
   --rm-high-text: var(--r-warning-text);
   --rm-full: var(--r-full);
 
-  font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  font-family: var(--r-ui-font-family);
   font-size: var(--rm-font);
   color: var(--rm-text);
   -webkit-font-smoothing: antialiased;

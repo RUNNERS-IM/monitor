@@ -44,7 +44,6 @@ html[data-window='settings'] body {
   justify-content: center;
   gap: 2px;
   padding: 6px 12px 7px;
-  border-bottom: 0.5px solid var(--separator);
   -webkit-app-region: drag;
 }
 .toolbar-item {
@@ -95,10 +94,13 @@ html[data-window='settings'] body {
   /* 뜬 칸은 밝은 · 어두운 화면 모두 1px 둘레 선(2026-11-15 1A). */
   box-shadow: 0 0 0 1px var(--r-border);
 }
+/* Why: 사용자는 구분선을 쓰지 않는다(2026-12-21). 줄 사이는 높이를 지킨 빈 칸으로만 나눈다. */
 .s-card-separator {
-  height: var(--rw-border);
-  margin: 0 var(--rw-row-pad-x);
-  background: var(--separator);
+  height: 4px;
+}
+/* Why: 공용 묶음(runners-apps.css)의 줄 사이 가는 선을 이 창에서만 지운다. 공용 묶음은 체크섬이 걸려 고치지 않는다. */
+.runners-apps-row + .runners-apps-row::before {
+  background: transparent;
 }
 .s-row {
   --row-padding: var(--rw-row-pad-y);

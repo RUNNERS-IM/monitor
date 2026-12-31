@@ -120,7 +120,7 @@ function General() {
       <section className="s-section">
         <h2 className="s-section-title">{t('general.section')}</h2>
         <div className="s-card">
-          <Row title={t('menu.openAtLogin')} hint={t('general.openAtLoginHint')}>
+          <Row title={t('menu.openAtLogin')}>
             <Switch
               label={t('menu.openAtLogin')}
               on={!!state?.openAtLogin}
@@ -128,7 +128,7 @@ function General() {
             />
           </Row>
           <div className="s-card-separator" />
-          <Row title={t('menu.autoUpdate')} hint={t('general.autoUpdateHint')}>
+          <Row title={t('menu.autoUpdate')}>
             <Switch
               label={t('menu.autoUpdate')}
               on={!!state?.autoUpdate}
@@ -138,7 +138,7 @@ function General() {
           {state?.canHideIcon && (
             <>
               <div className="s-card-separator" />
-              <Row title={t('general.trayIcon')} hint={t('general.trayIconHint')}>
+              <Row title={t('general.trayIcon')}>
                 <Switch
                   label={t('general.trayIcon')}
                   on={state.trayIcon}
@@ -212,9 +212,7 @@ function Nickname({ state }: { state: AccountState }) {
       <div className="s-row-line">
         <div className="s-row-text">
           <span className="s-row-title">{t('account.nickname')}</span>
-          <span className={note ? 's-row-hint ra-error' : 's-row-hint'}>
-            {note ?? t('account.nicknameHint')}
-          </span>
+          {note && <span className="s-row-hint ra-error">{note}</span>}
         </div>
         <div className="s-row-space" />
         <div className="s-row-control s-nickname">
@@ -321,7 +319,6 @@ function Account() {
                     <img className="s-signin-pic" src={pandaSignIn} alt="" draggable={false} />
                     <div className="s-row-text">
                       <span className="s-row-title">{t('settings.signedOut')}</span>
-                      <span className="s-row-hint">{t('settings.signedOutHint')}</span>
                     </div>
                     <div className="s-row-space" />
                     <div className="s-row-control">
@@ -340,7 +337,6 @@ function Account() {
         {state?.status === 'elsewhere' && (
           <p className="s-section-hint">{t('account.elsewhereNote')}</p>
         )}
-        <p className="s-section-hint">{accountText(locale, 'sheetIntro')}</p>
       </section>
       {signingIn && <SignIn onSignedIn={signedIn} onClose={closeSignIn} />}
     </main>

@@ -302,7 +302,7 @@ body,
   margin: -6px 14px 4px 32px;
 }
 
-/* "Worth doing now": a tinted box under the heading, one line per suggestion with its button.
+/* "Worth doing now": a tinted box under the summary rows, one line per suggestion with its button.
    Why: tinted like the slow badge so it reads as the answer to that badge, not as one more row. */
 .suggest {
   margin: 8px var(--rm-group-inset);
@@ -343,6 +343,13 @@ body,
   font-size: 11px;
 }
 
+/* Why: 독일어처럼 긴 언어에서 「gibt 3.…」로 잘려 확보할 용량 · 실패 까닭이 안 보여, 까닭 줄은 잘라 숨기지 않고 줄을 바꾼다. */
+.suggest-text span.suggest-why {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
 /* Why: the account line has no value to make room for, so its label (an email, or the sign-in line) takes the width. */
 .summary-row.account-row .rm-label {
   flex: 1 1 auto;
@@ -371,4 +378,22 @@ body,
 /* Why: the kit's mark carries the space it needs above the sign-in sheet's title, which pushed it up in this row. */
 .account-row .account-mark .ra-mark {
   margin-bottom: 0;
+}
+
+/* Why no line: the user does not want dividers (2026-12-21), so the group list is set apart by space alone. */
+.panel[data-account-expanded] {
+  width: 300px;
+  box-sizing: border-box;
+  background: var(--r-raised);
+  border-radius: var(--rm-radius);
+}
+
+html[data-translucent='false'] body:has(.panel[data-account-expanded]) {
+  background: transparent;
+}
+
+/* Why: the user does not want dividers (2026-12-21). The kit's separator keeps its height and margins, so the blocks
+ * (sign-in, computer name, readings, settings, quit) stay apart by the same space without a drawn line. */
+.panel .rm-separator {
+  background: transparent;
 }

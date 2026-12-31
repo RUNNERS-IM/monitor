@@ -1,9 +1,9 @@
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, OnceLock};
-use std::time::{Duration, Instant};
 
 use serde::Serialize;
+
+use crate::process_groups::{ProcessFact, ProcessGroup, ProcessGroupSampler, ProcessKind};
 use sysinfo::{
     Disks, Pid, Process, ProcessRefreshKind, ProcessesToUpdate, RefreshKind, System, UpdateKind,
 };
@@ -39,8 +39,6 @@ const BUILD_TOOLS: &[&str] = &[
     "kotlin-daemon",
     "go",
 ];
-// Why: a Runner.Worker is started a few processes below its Runner.Listener, never deeper than this.
-const MAX_PARENT_HOPS: usize = 10;
 // Why: a short spike is normal; the computer feels slow when the CPU stays this busy for a minute (20 readings).
 const SLOW_CPU: f32 = 80.0;
 const SLOW_CPU_READINGS: usize = 20;
@@ -108,7 +106,7 @@ pub struct Snapshot {
     pub top_cpu: Vec<AppUse>,
     pub top_memory: Vec<AppUse>,
     pub claude_sessions: Vec<ClaudeSession>,
-    pub runners: Vec<Runner>,
+    pub process_groups: Option<Vec<ProcessGroup>>,
     /// The heavy job holding the shared turn (`heavy-run` in claude-config), if any.
     pub heavy_job: Option<HeavyJob>,
 }
@@ -188,27 +186,13 @@ pub struct ClaudeSession {
     pub human: bool,
 }
 
-/// A GitHub Actions runner, named after its install folder (for example `sense` in `~/actions-runners/sense`).
-#[derive(Clone, Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Runner {
-    pub name: String,
-    pub busy: bool,
-    /// Unix time when a paused runner starts again; set by the panel's pause button, not by sampling.
-    pub paused_until: Option<u64>,
-    /// Installed as a service but turned off in launchd (`launchctl disable`), so it never runs on this Mac.
-    pub off: bool,
-    /// The install folder, which holds `.service` naming the launchd job.
-    #[serde(skip)]
-    pub dir: PathBuf,
-}
-
 pub struct Sampler {
     system: System,
     disks: Disks,
     cpu_history: VecDeque<f32>,
     memory_history: VecDeque<f32>,
     claude_cpu: HashMap<Pid, VecDeque<f32>>,
+    process_groups: ProcessGroupSampler,
     /// The CPU tick counters (user, system, idle, nice) at the last reading; the share is their difference.
     cpu_ticks: [u64; 4],
 }
@@ -224,6 +208,7 @@ impl Sampler {
             cpu_history: VecDeque::with_capacity(HISTORY_LEN),
             memory_history: VecDeque::with_capacity(HISTORY_LEN),
             claude_cpu: HashMap::new(),
+            process_groups: ProcessGroupSampler::default(),
             cpu_ticks: cpu_ticks(),
         })
     }
@@ -246,7 +231,6 @@ impl Sampler {
 
         let processes = self.system.processes();
         let cores = self.system.cpus().len().max(1) as f32;
-        let (top_cpu, top_memory) = top_apps(processes, cores);
 
         let mut claude_sessions = Vec::new();
         for (pid, process) in processes {
@@ -277,7 +261,8 @@ impl Sampler {
         self.claude_cpu.retain(|pid, _| processes.contains_key(pid));
         claude_sessions.sort_by_key(|s| std::cmp::Reverse(s.running_secs));
 
-        let runners = runners(processes);
+        let (top_cpu, top_memory, facts) = top_apps(processes, cores, &claude_sessions);
+        let process_groups = (!facts.is_empty()).then(|| self.process_groups.collect(facts));
         let cpu_percent = self.system.global_cpu_usage();
         let ticks = cpu_ticks();
         let cpu_system_percent = system_share(self.cpu_ticks, ticks).min(cpu_percent);
@@ -322,7 +307,7 @@ impl Sampler {
             top_cpu,
             top_memory,
             claude_sessions,
-            runners,
+            process_groups,
             heavy_job: heavy_job(),
         }
     }
@@ -399,6 +384,20 @@ fn app_name(process: &Process) -> (String, Option<PathBuf>, AppKind) {
         None,
         AppKind::App,
     )
+}
+
+/// Whether a process runs without an app of its own: no `.app` bundle at all, or a bundle macOS ships under
+/// `/System`. Why: those are Spotlight indexing, iCloud sync and the like; counted as "일반 앱" they made it read as
+/// 342 apps when a handful were open (decision 2026-12-10, 2A). Elsewhere every program lacks a bundle, so the
+/// split only holds on macOS.
+#[cfg(target_os = "macos")]
+fn background(bundle: Option<&Path>) -> bool {
+    bundle.is_none_or(|bundle| bundle.starts_with("/System/"))
+}
+
+#[cfg(not(target_os = "macos"))]
+fn background(_bundle: Option<&Path>) -> bool {
+    false
 }
 
 /// The dev server a node, bun or deno process runs, by the words its command line holds.
@@ -502,6 +501,7 @@ fn quit_kind(app: &AppUse) -> Option<QuitKind> {
             .bundle_id
             .as_deref()
             .filter(|id| !keeps_sessions(id))
+            .filter(|id| !(crate::extra::CONTAINER_APPS.contains(id) && crate::extra::runner_mac()))
             .map(|_| QuitKind::App),
         AppKind::App if cfg!(windows) => Some(QuitKind::App),
         AppKind::App => Some(QuitKind::Process),
@@ -641,10 +641,55 @@ fn memory_of(_pid: Pid, process: &Process) -> u64 {
     process.memory()
 }
 
-fn top_apps(processes: &HashMap<Pid, Process>, cores: f32) -> (Vec<AppUse>, Vec<AppUse>) {
+fn top_apps(
+    processes: &HashMap<Pid, Process>,
+    cores: f32,
+    sessions: &[ClaudeSession],
+) -> (Vec<AppUse>, Vec<AppUse>, Vec<ProcessFact>) {
+    let session_labels: HashMap<_, _> = sessions
+        .iter()
+        .map(|session| (session.pid, session.name.as_deref().unwrap_or("Claude")))
+        .collect();
+    let mut facts = Vec::with_capacity(processes.len());
     let mut apps: HashMap<String, AppUse> = HashMap::new();
     for (pid, process) in processes {
         let (name, bundle, kind) = app_name(process);
+        let plain = plain_name(process);
+        let chrome =
+            plain.contains("chrome") || plain.contains("chromium") || plain == "headless_shell";
+        let automated = chrome
+            && (process.exe().is_some_and(|path| {
+                let path = path.to_string_lossy().to_ascii_lowercase();
+                path.contains("/ms-playwright/") || path.contains("chrome for testing")
+            }) || process.cmd().iter().any(|arg| {
+                let arg = arg.to_string_lossy();
+                arg == "--headless" || arg.starts_with("--headless=")
+            }));
+        let process_kind = match kind {
+            AppKind::Simulator => ProcessKind::Simulator,
+            AppKind::DevServer => ProcessKind::DevServer,
+            AppKind::Build => ProcessKind::Build,
+            AppKind::App if automated => ProcessKind::Browser,
+            AppKind::App if SYSTEM_PROCESSES.contains(&plain.as_str()) => ProcessKind::System,
+            AppKind::App if background(bundle.as_deref()) => ProcessKind::Background,
+            AppKind::App => ProcessKind::App,
+        };
+        let memory = memory_of(*pid, process);
+        let cpu_percent = process.cpu_usage() / cores;
+        facts.push(ProcessFact {
+            pid: pid.as_u32(),
+            started: process.start_time(),
+            parent: process.parent().map(|pid| pid.as_u32()),
+            name: name.clone(),
+            kind: process_kind,
+            session_name: session_labels
+                .get(&pid.as_u32())
+                .map(|label| (*label).to_owned())
+                .or_else(|| (plain == "codex").then(|| "Codex".to_owned())),
+            memory,
+            cpu_percent,
+            chrome,
+        });
         let entry = apps.entry(name.clone()).or_insert(AppUse {
             name,
             cpu_percent: 0.0,
@@ -660,8 +705,8 @@ fn top_apps(processes: &HashMap<Pid, Process>, cores: f32) -> (Vec<AppUse>, Vec<
             bundle,
         });
         // Why: sysinfo gives percent of one core, while the CPU bar is percent of the whole computer.
-        entry.cpu_percent += process.cpu_usage() / cores;
-        entry.memory += memory_of(*pid, process);
+        entry.cpu_percent += cpu_percent;
+        entry.memory += memory;
         if entry.kind == AppKind::DevServer {
             entry.running_secs = entry.running_secs.max(Some(process.run_time()));
         }
@@ -692,155 +737,7 @@ fn top_apps(processes: &HashMap<Pid, Process>, cores: f32) -> (Vec<AppUse>, Vec<
         app.bundle_id = app.bundle.as_deref().and_then(bundle_id);
         app.quit = quit_kind(app);
     }
-    (by_cpu, by_memory)
-}
-
-/// Every Runner.Listener is one runner; it is busy when a Runner.Worker runs somewhere below it.
-fn runners(processes: &HashMap<Pid, Process>) -> Vec<Runner> {
-    let mut listeners: Vec<(Pid, PathBuf)> = Vec::new();
-    let mut workers: Vec<Pid> = Vec::new();
-    for (pid, process) in processes {
-        match plain_name(process).as_str() {
-            "runner.listener" => listeners.push((*pid, runner_dir(process))),
-            "runner.worker" => workers.push(*pid),
-            _ => {}
-        }
-    }
-    let mut busy_listeners = Vec::new();
-    for worker in workers {
-        let mut current = processes.get(&worker).and_then(Process::parent);
-        for _ in 0..MAX_PARENT_HOPS {
-            let Some(pid) = current else { break };
-            if listeners.iter().any(|(listener, _)| *listener == pid) {
-                busy_listeners.push(pid);
-                break;
-            }
-            current = processes.get(&pid).and_then(Process::parent);
-        }
-    }
-    let mut runners: Vec<Runner> = listeners
-        .into_iter()
-        .map(|(pid, dir)| Runner {
-            name: dir
-                .file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_else(|| "runner".into()),
-            busy: busy_listeners.contains(&pid),
-            paused_until: None,
-            off: false,
-            dir,
-        })
-        .collect();
-    // Why: a runner turned off in launchd has no process, so without this it would look as if it were never installed.
-    let disabled = disabled_labels();
-    for dir in installed_runners() {
-        let off = service_label(&dir).is_some_and(|label| disabled.contains(&label));
-        if off && !runners.iter().any(|r| r.dir == dir) {
-            let name = dir
-                .file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_default();
-            runners.push(Runner {
-                name,
-                busy: false,
-                paused_until: None,
-                off: true,
-                dir,
-            });
-        }
-    }
-    runners.sort_by(|a, b| a.name.cmp(&b.name));
-    runners
-}
-
-/// The folder every runner on this computer is installed under (`~/actions-runners/<name>`).
-pub fn runners_home() -> Option<PathBuf> {
-    std::env::var_os("HOME").map(|home| PathBuf::from(home).join("actions-runners"))
-}
-
-/// Runner folders that `svc.sh install` made into a service.
-fn installed_runners() -> Vec<PathBuf> {
-    let Some(Ok(entries)) = runners_home().map(std::fs::read_dir) else {
-        return Vec::new();
-    };
-    entries
-        .flatten()
-        .map(|e| e.path())
-        .filter(|dir| dir.join(".service").is_file())
-        .collect()
-}
-
-/// The launchd plist named in the runner folder's `.service`, and its label (the file name without `.plist`).
-pub fn service_plist(dir: &Path) -> Option<(String, String)> {
-    let plist = std::fs::read_to_string(dir.join(".service"))
-        .ok()?
-        .trim()
-        .to_owned();
-    let label = Path::new(&plist)
-        .file_stem()?
-        .to_string_lossy()
-        .into_owned();
-    Some((plist, label))
-}
-
-fn service_label(dir: &Path) -> Option<String> {
-    service_plist(dir).map(|(_, label)| label)
-}
-
-/// How long the list of turned-off launchd jobs is reused. Why: asking launchctl every 2 seconds costs a process each time.
-const DISABLED_KEEP: Duration = Duration::from_secs(60);
-
-#[cfg(target_os = "macos")]
-type DisabledLabels = (Instant, Vec<String>);
-
-/// Labels launchd keeps turned off for this user (`launchctl print-disabled gui/<uid>`).
-#[cfg(target_os = "macos")]
-pub fn disabled_labels() -> Vec<String> {
-    static CACHE: OnceLock<Mutex<Option<DisabledLabels>>> = OnceLock::new();
-    let cache = CACHE.get_or_init(|| Mutex::new(None));
-    let Ok(mut cached) = cache.lock() else {
-        return Vec::new();
-    };
-    if let Some((at, labels)) = cached.as_ref()
-        && at.elapsed() < DISABLED_KEEP
-    {
-        return labels.clone();
-    }
-    let domain = format!("gui/{}", unsafe { libc::getuid() });
-    let labels = std::process::Command::new("launchctl")
-        .arg("print-disabled")
-        .arg(domain)
-        .output()
-        .map(|out| parse_disabled(&String::from_utf8_lossy(&out.stdout)))
-        .unwrap_or_default();
-    *cached = Some((Instant::now(), labels.clone()));
-    labels
-}
-
-#[cfg(not(target_os = "macos"))]
-pub fn disabled_labels() -> Vec<String> {
-    Vec::new()
-}
-
-/// Reads lines like `"actions.runner.SENSE-IM.m2-pro-sun-1" => disabled` (older macOS writes `true`).
-fn parse_disabled(text: &str) -> Vec<String> {
-    text.lines()
-        .filter_map(|line| {
-            let (label, state) = line.trim().split_once("=>")?;
-            matches!(state.trim(), "disabled" | "true")
-                .then(|| label.trim().trim_matches('"').to_owned())
-        })
-        .collect()
-}
-
-/// The folder above `bin/Runner.Listener`, which is how each runner was installed and named.
-fn runner_dir(process: &Process) -> PathBuf {
-    process
-        .exe()
-        .and_then(Path::parent)
-        .and_then(Path::parent)
-        .map(Path::to_path_buf)
-        .unwrap_or_default()
+    (by_cpu, by_memory, facts)
 }
 
 #[cfg(target_os = "macos")]
@@ -1017,15 +914,6 @@ mod tests {
     fn system_share_is_the_system_part_of_the_difference() {
         assert_eq!(system_share([10, 20, 70, 0], [40, 60, 100, 0]), 40.0);
         assert_eq!(system_share([5, 5, 5, 5], [5, 5, 5, 5]), 0.0);
-    }
-
-    #[test]
-    fn reads_turned_off_launchd_jobs() {
-        let text = "disabled services = {\n\t\"actions.runner.SENSE-IM.m2-pro-sun-1\" => disabled\n\t\"com.apple.ftp-proxy\" => enabled\n\t\"old.style\" => true\n}\n";
-        assert_eq!(
-            parse_disabled(text),
-            vec!["actions.runner.SENSE-IM.m2-pro-sun-1", "old.style"]
-        );
     }
 
     #[test]

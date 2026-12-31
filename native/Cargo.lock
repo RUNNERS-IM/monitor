@@ -252,7 +252,7 @@ dependencies = [
 
 [[package]]
 name = "monitor-native"
-version = "2.6.1030+2"
+version = "2.6.122401"
 dependencies = [
  "ab_glyph",
  "libc",

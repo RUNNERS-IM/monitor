@@ -5,6 +5,8 @@ import { t } from './i18n'
 import type { SettingsTab } from '../preload/api'
 import { createUpdateWindow } from './runners/update-window'
 
+import { accountMenuBounds } from './runners/account-menu-bounds'
+
 export const PANEL_WIDTH = 300
 const UPDATE_WIDTH = 400
 /** Space between the menu bar (or taskbar) and the panel. */
@@ -117,8 +119,9 @@ export function createPanel(): BrowserWindow {
 }
 
 /** Puts the panel just under the tray icon (above it on Windows), kept inside the screen the icon is on. */
-export function placeUnderTray(panel: BrowserWindow, tray: Tray | null): void {
-  const [width, height] = panel.getSize()
+export function placeUnderTray(panel: BrowserWindow, tray: Tray | null, expanded = false) {
+  const [, height] = panel.getSize()
+  const width = PANEL_WIDTH
   const icon = tray && !tray.isDestroyed() ? tray.getBounds() : null
   // Why: Linux trays do not report where the icon is, so the panel goes to the top-right corner there.
   const anchor = icon && icon.width > 0 ? icon : null
@@ -137,7 +140,10 @@ export function placeUnderTray(panel: BrowserWindow, tray: Tray | null): void {
   }
   x = Math.min(Math.max(x, area.x + GAP), area.x + area.width - width - GAP)
   y = Math.min(Math.max(y, area.y), area.y + area.height - height)
-  panel.setPosition(x, y, false)
+  const normal = { x, y, width, height }
+  const layout = expanded ? accountMenuBounds(normal, area) : null
+  panel.setBounds(layout?.bounds ?? normal, false)
+  return layout
 }
 
 /** 시험 촬영 전용: `RUNNERS_TEST_SIZE=1440x900` 이면 설정 · 모든 컴퓨터 창을 그 크기로 찍는다.
@@ -177,6 +183,11 @@ export function hiddenPage(
   const url = process.env.ELECTRON_RENDERER_URL
   if (url) {
     void window.loadURL(`${url}?${devQuery(query)}#${page}`)
+  } else {
+    void window.loadFile(join(__dirname, '../renderer/index.html'), {
+      hash: page,
+      search: devQuery(query)
+    })
   }
   return window
 }

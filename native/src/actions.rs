@@ -1,14 +1,12 @@
 //! Things the panel can do to this computer when it is slow. Only ever run by a button press.
 
 use std::process::Command;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use sysinfo::{Pid, ProcessStatus, ProcessesToUpdate, System};
 
-use crate::snapshot::{AppUse, QuitKind, Runner, runners_home, service_plist};
-
-pub const RUNNER_PAUSE: Duration = Duration::from_secs(60 * 60);
+use crate::snapshot::{AppUse, QuitKind};
 
 /// What happened after Quit: whether everything ended within `QUIT_WAIT`, and what was not asked.
 #[derive(Debug, Serialize)]
@@ -107,75 +105,6 @@ fn terminate(pid: u32) -> std::io::Result<()> {
 fn terminate(pid: u32) -> std::io::Result<()> {
     // Why: taskkill without /F sends a close request, the Windows counterpart of SIGTERM.
     run(Command::new("taskkill").arg("/PID").arg(pid.to_string())).map_err(std::io::Error::other)
-}
-
-/// Stops a runner's launchd job and starts it again after `RUNNER_PAUSE`. Returns the Unix time it comes back.
-///
-/// The restart is a separate `sh` process, so it still happens when Monitor quits; it is lost only if the
-/// computer restarts or logs out within the hour, and then launchd starts the runner at login anyway.
-#[cfg(target_os = "macos")]
-pub fn pause_runner(runner: &Runner) -> Result<u64, String> {
-    if runner.off {
-        return Err(format!("{} is turned off on this computer", runner.name));
-    }
-    // Why: `svc.sh install` writes the plist path into `.service`; reading it avoids guessing launchd labels.
-    let (plist, label) = service_plist(&runner.dir)
-        .ok_or_else(|| format!("{} is not installed as a service", runner.name))?;
-    let domain = format!("gui/{}", unsafe { libc::getuid() });
-
-    run(Command::new("launchctl")
-        .arg("bootout")
-        .arg(format!("{domain}/{label}")))?;
-    let mut restart = Command::new("/bin/sh");
-    // Why: someone may turn the runner off (`launchctl disable`) during the hour; starting it then would undo that.
-    restart
-        .arg("-c")
-        .arg("sleep \"$1\"; launchctl print-disabled \"$2\" | grep -qF \"\\\"$4\\\" => disabled\" || launchctl bootstrap \"$2\" \"$3\"")
-        .arg("sh")
-        .arg(RUNNER_PAUSE.as_secs().to_string())
-        .arg(&domain)
-        .arg(&plist)
-        .arg(&label);
-    // Why: its own process group keeps it alive when Monitor quits and its group is signalled.
-    std::os::unix::process::CommandExt::process_group(&mut restart, 0);
-    let mut child = restart.spawn().map_err(|e| e.to_string())?;
-    std::thread::spawn(move || child.wait());
-
-    let now = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default();
-    Ok((now + RUNNER_PAUSE).as_secs())
-}
-
-/// Starts a paused runner now instead of waiting out the hour. The sleeping restart later finds it running and does nothing.
-#[cfg(target_os = "macos")]
-pub fn resume_runner(name: &str) -> Result<(), String> {
-    if name.is_empty() || name.contains('/') || name.starts_with('.') {
-        return Err(format!("no runner named {name}"));
-    }
-    let dir = runners_home().ok_or("no home folder")?.join(name);
-    let (plist, _) =
-        service_plist(&dir).ok_or_else(|| format!("{name} is not installed as a service"))?;
-    let domain = format!("gui/{}", unsafe { libc::getuid() });
-    run(Command::new("launchctl")
-        .arg("bootstrap")
-        .arg(domain)
-        .arg(plist))
-}
-
-#[cfg(not(target_os = "macos"))]
-pub fn resume_runner(name: &str) -> Result<(), String> {
-    Err(format!(
-        "resuming {name} is only supported on macOS for now"
-    ))
-}
-
-#[cfg(not(target_os = "macos"))]
-pub fn pause_runner(runner: &Runner) -> Result<u64, String> {
-    Err(format!(
-        "pausing {} is only supported on macOS for now",
-        runner.name
-    ))
 }
 
 fn run(command: &mut Command) -> Result<(), String> {

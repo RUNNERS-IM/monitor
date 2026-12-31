@@ -26,6 +26,35 @@ pub const UNUSED_DAYS: u64 = 30;
 /// Why: an erased simulator or an empty Docker setup still holds a little, and a part that small is not worth a line.
 pub const MIN_SHOWN: u64 = 256 * 1024 * 1024;
 
+/// Container apps whose quit stops every container and the Docker socket. On a runner Mac a deploy job uses them.
+pub const CONTAINER_APPS: &[&str] = &["dev.kdrag0n.MacVirt", "com.docker.docker"];
+
+/// True when a GitHub Actions runner is installed as a launchd service on this Mac.
+/// Why: on 2026-12-24 OrbStack on the runner Mac m2-pro-2 got a normal quit request while Monitor's cleanup was in use,
+/// and the PUDDING deploy #830 failed without docker.sock. On such a Mac Monitor neither quits the container app nor
+/// prunes Docker images and build cache, since the next deploy would build from nothing (about three times slower).
+pub fn runner_mac() -> bool {
+    let Some(home) = std::env::var_os("HOME").map(PathBuf::from) else {
+        return false;
+    };
+    has_runner_service(&[
+        home.join("Library/LaunchAgents"),
+        PathBuf::from("/Library/LaunchDaemons"),
+    ])
+}
+
+fn has_runner_service(folders: &[PathBuf]) -> bool {
+    folders.iter().any(|folder| {
+        fs::read_dir(folder).is_ok_and(|entries| {
+            entries.flatten().any(|entry| {
+                let name = entry.file_name();
+                let name = name.to_string_lossy();
+                name.starts_with("actions.runner.") && name.ends_with(".plist")
+            })
+        })
+    })
+}
+
 const WALLPAPERS: &str = "Library/Application Support/com.apple.wallpaper";
 const SIMULATORS: &str = "Library/Developer/CoreSimulator/Devices";
 
@@ -49,6 +78,7 @@ pub fn kind_of(path: &str) -> Option<&'static str> {
 pub fn measure(kind: &str, home: &Path) -> u64 {
     match kind {
         "trash" if cfg!(target_os = "macos") => folder_size(&home.join(".Trash")),
+        "docker" if runner_mac() => 0,
         "docker" => docker_reclaimable().unwrap_or(0),
         "simulators" => simulators(home)
             .iter()
@@ -71,10 +101,12 @@ pub fn measure(kind: &str, home: &Path) -> u64 {
 }
 
 /// Deletes what `kind` may lose now; the parts left because they were in use are kept with reason `inUse`.
-pub fn empty(kind: &str, home: &Path) -> Emptied {
+/// `auto` is Monitor emptying by itself: simulators used within `UNUSED_DAYS` then stay too, with reason `recent`.
+pub fn empty(kind: &str, home: &Path, auto: bool) -> Emptied {
     let mut done = Emptied::default();
     match kind {
         "trash" if cfg!(target_os = "macos") => done.freed = remove_inside(&home.join(".Trash")),
+        "docker" if runner_mac() => {}
         "docker" => {
             let before = docker_reclaimable().unwrap_or(0);
             if let Some(docker) = docker() {
@@ -88,6 +120,10 @@ pub fn empty(kind: &str, home: &Path) -> Emptied {
             for device in simulators(home) {
                 if device.booted {
                     done.keep(folder_size(&device.data), "inUse");
+                    continue;
+                }
+                if auto && !unused_since(&device.data) {
+                    done.keep(folder_size(&device.data), "recent");
                     continue;
                 }
                 let before = folder_size(&device.data);
@@ -434,6 +470,22 @@ mod tests {
     use super::*;
 
     #[test]
+    fn finds_runner_service() {
+        let dir = std::env::temp_dir().join(format!("monitor-runner-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("com.example.other.plist"), "").unwrap();
+        assert!(!has_runner_service(&[dir.clone(), dir.join("missing")]));
+        fs::write(
+            dir.join("actions.runner.PUDDING-IM.m2-pro2-sun-1.plist"),
+            "",
+        )
+        .unwrap();
+        assert!(has_runner_service(&[dir.join("missing"), dir.clone()]));
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
     fn reads_docker_sizes() {
         assert_eq!(docker_size("19.4GB (80%)"), Some(19_400_000_000));
         assert_eq!(docker_size("512.3MB"), Some(512_300_000));
@@ -488,7 +540,7 @@ mod tests {
             ],
         );
         assert!(measure("vms", &home) >= 1 << 20);
-        let done = empty("vms", &home);
+        let done = empty("vms", &home, false);
         assert!(done.freed >= 1 << 20);
         assert!(!home.join(".lima/old").exists());
         assert!(home.join(".lima/new").exists() && home.join(".lima/_config").exists());
@@ -517,7 +569,7 @@ mod tests {
             format!("bplist00 assetID {}", set.to_lowercase()),
         )
         .unwrap();
-        let done = empty("wallpapers", &home);
+        let done = empty("wallpapers", &home, false);
         assert_eq!(done.skipped, 1);
         assert_eq!(done.kept_reason, Some("inUse"));
         assert!(done.kept >= 4096);

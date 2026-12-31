@@ -227,17 +227,42 @@ const TEST_BROWSERS: &[&str] = &["ms-playwright", "puppeteer"];
 /// Build and package folders touched within this many days are kept, so a project someone works on keeps building.
 pub const KEEP_RECENT_DAYS: u64 = 7;
 
+/// Kinds Monitor empties by itself when the disk is nearly full, in this order (user choice 1B, 2026-12-24): caches
+/// that fill again on use, then build and package folders of projects nobody opened for a month, then simulators and
+/// Docker images nobody used. The trash, wallpapers, virtual machines and AI models are people's files and stay manual.
+pub const AUTO_KINDS: &[&str] = &["cache", "build", "packages", "simulators", "docker"];
+
+/// Projects opened within this many days keep their build and package folders when Monitor empties by itself.
+/// Why a month and not `KEEP_RECENT_DAYS`: nobody pressed anything, so only projects clearly left alone may lose them.
+pub const AUTO_KEEP_DAYS: u64 = 30;
+
 /// Deletes the folders of one kind, without the Trash, since only deleting frees the space.
 /// Caches keep their folder and lose what is inside; build and package folders go whole. In both, what was used within
 /// `KEEP_RECENT_DAYS` stays: a running build or an open project still needs it, and a cache in use (the pnpm store,
 /// a test browser, uv) would only be downloaded again by the next install or test run.
 pub fn empty(kind: &str) -> Emptied {
+    empty_with(kind, false)
+}
+
+/// What Monitor empties by itself: the same as `empty`, except that build and package folders stay while their
+/// project was opened within `AUTO_KEEP_DAYS` and simulators stay while used within a month. Kinds outside
+/// `AUTO_KINDS` are left alone.
+pub fn empty_auto(kind: &str) -> Emptied {
+    if !AUTO_KINDS.contains(&kind) {
+        return Emptied::default();
+    }
+    empty_with(kind, true)
+}
+
+fn empty_with(kind: &str, auto: bool) -> Emptied {
     let mut done = Emptied::default();
     let Some(home) = home_dir() else { return done };
     if extra::KINDS.contains(&kind) {
-        return extra::empty(kind, &home);
+        return extra::empty(kind, &home, auto);
     }
     let keep_after = now().saturating_sub(KEEP_RECENT_DAYS * 86_400);
+    let project_keep_after = now().saturating_sub(AUTO_KEEP_DAYS * 86_400);
+    let derived_data = home.join(DERIVED_DATA);
     for folder in cleanable_folders(&home) {
         if kind_of(&tilde(&folder, &home)) != kind {
             continue;
@@ -250,13 +275,48 @@ pub fn empty(kind: &str) -> Emptied {
                     done.freed += remove(&entry);
                 }
             }
-        } else if last_used(&folder) > keep_after {
+        } else if last_used(&folder) > keep_after
+            || (auto
+                && !folder.starts_with(&derived_data)
+                && project_last_used(&folder) > project_keep_after)
+        {
             done.keep(folder_size(&folder), "recent");
         } else {
             done.freed += remove(&folder);
         }
     }
     done
+}
+
+/// When the project holding a build or package folder was last worked on, as Unix seconds: the newest change of the
+/// project folder itself, the files right inside it, and its git state (`.git/index` changes on every checkout,
+/// commit and add). Why: `node_modules` changes only on install, so its own time says nothing about the project.
+fn project_last_used(folder: &Path) -> u64 {
+    let Some(project) = folder.parent() else {
+        return u64::MAX;
+    };
+    let modified = |path: &Path| {
+        path.symlink_metadata()
+            .and_then(|meta| meta.modified())
+            .ok()
+            .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+            .map_or(0, |since| since.as_secs())
+    };
+    let skip = folder.file_name();
+    let inside = fs::read_dir(project)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|entry| Some(entry.file_name().as_os_str()) != skip)
+        .map(|entry| modified(&entry.path()));
+    let git = [".git/index", ".git/HEAD", ".git"]
+        .iter()
+        .map(|part| modified(&project.join(part)));
+    inside
+        .chain(git)
+        .chain([modified(project)])
+        .max()
+        .unwrap_or(0)
 }
 
 /// What a cache folder is emptied by: the things right inside it, except that a test-browser folder is opened one
@@ -538,6 +598,23 @@ mod tests {
         );
         assert!(load(&file).is_none());
         let _ = fs::remove_file(&file);
+    }
+
+    #[test]
+    fn a_project_counts_as_used_by_its_own_files() {
+        let dir = std::env::temp_dir().join(format!("monitor-project-{}", std::process::id()));
+        fs::create_dir_all(dir.join("node_modules/.pnpm")).unwrap();
+        fs::write(dir.join("package.json"), "{}").unwrap();
+        assert!(project_last_used(&dir.join("node_modules")) + 60 > now());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn only_auto_kinds_are_emptied_by_themselves() {
+        for kind in ["trash", "wallpapers", "vms", "models"] {
+            assert_eq!(empty_auto(kind).freed, 0);
+            assert!(!AUTO_KINDS.contains(&kind));
+        }
     }
 
     #[test]

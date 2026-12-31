@@ -9,6 +9,8 @@ mod cleanup;
 mod demo;
 mod extra;
 mod front;
+mod process_groups;
+mod prune;
 mod snapshot;
 
 use std::path::Path;
@@ -112,27 +114,6 @@ impl Sampler {
             to_json(&actions::quit_app(&app)?)
         })
     }
-
-    /// Stops the runner named `name` for an hour; resolves to the Unix time it comes back, as text.
-    #[napi(ts_return_type = "Promise<string>")]
-    pub fn pause_runner(&self, name: String) -> AsyncTask<Work> {
-        let last = self.last.clone();
-        Work::new(move || {
-            let runner = last
-                .lock()
-                .map_err(|e| e.to_string())?
-                .as_ref()
-                .and_then(|snap| snap.runners.iter().find(|r| r.name == name).cloned())
-                .ok_or_else(|| format!("runner {name} is not running"))?;
-            actions::pause_runner(&runner).map(|until| until.to_string())
-        })
-    }
-
-    /// Starts the paused runner named `name` (its folder under `~/actions-runners`) right away.
-    #[napi(ts_return_type = "Promise<string>")]
-    pub fn resume_runner(&self, name: String) -> AsyncTask<Work> {
-        Work::new(move || actions::resume_runner(&name).map(|()| String::new()))
-    }
 }
 
 /// The bundle id of the app in front (com.apple.Terminal), or null when there is none or this is not a Mac.
@@ -194,7 +175,7 @@ pub fn cleanup_stop() {
     cleanup::stop();
 }
 
-/// Deletes one cleanable kind (`cache`, `packages`, `build`, or a kind in `extra::KINDS`) on a low-priority thread;
+/// Deletes one cleanable kind (`cache`, `packages`, `build`, or a kind in `extra::KINDS`) when someone presses Empty;
 /// resolves to `{"freed":bytes,"skipped":parts left,"kept":bytes left,"keptReason":"recent"|"inUse"|null}`.
 #[napi(ts_return_type = "Promise<string>")]
 pub fn cleanup_empty(kind: String) -> AsyncTask<Work> {
@@ -204,13 +185,55 @@ pub fn cleanup_empty(kind: String) -> AsyncTask<Work> {
         {
             return Err(format!("unknown kind {kind}"));
         }
+        // Why normal priority: the person pressed the button and waits while it says Emptying. At background priority macOS
+        // throttles the deletes about three times slower on a quiet Mac (40,000 files: 6 s against 19 s, 2026-12-27) and
+        // far more while builds run, so a pnpm store of a million files kept the button busy for many minutes.
+        // Monitor emptying by itself (`cleanup_empty_auto`) stays at background priority.
+        std::thread::spawn(move || to_json(&cleanup::empty(&kind)))
+            .join()
+            .map_err(|_| "emptying stopped".to_owned())?
+    })
+}
+
+/// What Monitor empties by itself when the disk is nearly full: one kind of `cleanup::AUTO_KINDS`, keeping build and
+/// package folders of projects opened within a month and simulators used within a month. Resolves like `cleanup_empty`.
+#[napi(ts_return_type = "Promise<string>")]
+pub fn cleanup_empty_auto(kind: String) -> AsyncTask<Work> {
+    Work::new(move || {
+        if !cleanup::AUTO_KINDS.contains(&kind.as_str()) {
+            return Err(format!("not emptied by itself: {kind}"));
+        }
         std::thread::spawn(move || {
             cleanup::run_in_background();
-            to_json(&cleanup::empty(&kind))
+            to_json(&cleanup::empty_auto(&kind))
         })
         .join()
         .map_err(|_| "emptying stopped".to_owned())?
     })
+}
+
+/// After emptying by itself, while the disk stays at least `prune::FULL_PERCENT` full: runs pnpm, uv, Yarn and npm's
+/// own clean-up commands and resolves with `[{tool, bytes}]` for the tools that freed space. Background priority, like
+/// `cleanup_empty_auto`.
+#[napi(ts_return_type = "Promise<string>")]
+pub fn cleanup_prune_tools() -> AsyncTask<Work> {
+    Work::new(move || {
+        std::thread::spawn(move || {
+            cleanup::run_in_background();
+            to_json(&prune::run())
+        })
+        .join()
+        .map_err(|_| "pruning stopped".to_owned())?
+    })
+}
+
+/// The kinds Monitor empties by itself, in the order it empties them.
+#[napi]
+pub fn cleanup_auto_kinds() -> Vec<String> {
+    cleanup::AUTO_KINDS
+        .iter()
+        .map(|kind| kind.to_string())
+        .collect()
 }
 
 #[napi]

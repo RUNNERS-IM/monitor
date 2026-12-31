@@ -1,0 +1,91 @@
+.rm-account {
+  position: relative;
+}
+
+.rm-account-avatar {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  display: inline-grid;
+  place-items: center;
+  border: 1px solid var(--r-border);
+  border-radius: 50%;
+  background: var(--r-box);
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.rm-account-avatar > img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.rm-account-submenu {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: calc(100% + var(--rm-account-gap, 8px));
+  width: var(--rm-account-submenu-width, 244px);
+  padding: 8px 0;
+  box-sizing: border-box;
+  color: var(--rm-text);
+  background: var(--r-raised);
+  border: 1px solid var(--r-border);
+  border-radius: var(--rm-radius);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--r-text) 16%, transparent);
+}
+
+.rm-account-submenu[data-side='left'] {
+  left: auto;
+  right: calc(100% + var(--rm-account-gap, 8px));
+}
+
+.rm-account-submenu .rm-item .rm-label {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding-block: 5px;
+}
+
+.rm-account-identity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 12px 4px;
+  padding-block: 6px 10px;
+  border-bottom: 1px solid var(--r-border);
+}
+
+.rm-account-identity .rm-account-avatar {
+  width: 34px;
+  height: 34px;
+}
+
+.rm-account-identity > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.rm-account-identity strong,
+.rm-account-identity bdi {
+  display: block;
+}
+
+.rm-account-identity bdi,
+.rm-account-status {
+  color: var(--rm-text-secondary);
+}
+
+.rm-account-status .rm-label {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.rm-account-retry {
+  border: 0;
+  border-radius: var(--rm-highlight-radius);
+  padding: 4px 6px;
+  background: var(--rm-hover);
+  color: var(--rm-text);
+  font: inherit;
+}

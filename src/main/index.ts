@@ -35,7 +35,7 @@ import {
   type TestShotPass,
   type TestShotScope
 } from './runners/test-shots'
-import { readSettings, writeSettings } from './settings'
+import { forgetOldSettings, readSettings, writeSettings } from './settings'
 import { noteCpu, noteFrontApp, suggestions, type Suggestion } from './suggest'
 import { createTray, showReading, type Level } from './tray'
 import type { AccountState, Emptied, QuitReport, SettingsTab } from '../preload/api'
@@ -68,6 +68,8 @@ const CLEANUP_STALE_SECS = 30 * 60
 const CLEANUP_MAX_PUT_OFF_SECS = 24 * 60 * 60
 const CLEANUP_RECHECK_MS = 60 * 1000
 const CLEANUP_FILE = 'cleanup.json'
+/** Monitor empties `AUTO_KINDS` by itself at most this often while the disk stays at or above the percent above. */
+const AUTO_EMPTY_EVERY_MS = 6 * 60 * 60 * 1000
 const CLEANUP_PROGRESS_FILE = 'cleanup-progress.json'
 // Why: memory pressure flips to warning and back within seconds on a busy Mac, so a slow reading still counts until
 // it has been gone this long; otherwise the icon would flicker and a notice could never see a full minute.
@@ -141,7 +143,21 @@ let latestDemo: Snapshot | null = null
 function withDemoNames(snap: Snapshot): Snapshot {
   const rename = (apps: Snapshot['topMemory']) =>
     apps.map((app) => ({ ...app, name: demoAppName(app.name, currentLocale()) }))
-  return { ...snap, topMemory: rename(snap.topMemory), topCpu: rename(snap.topCpu) }
+  const name = (app: string) => demoAppName(app, currentLocale())
+  return {
+    ...snap,
+    topMemory: rename(snap.topMemory),
+    topCpu: rename(snap.topCpu),
+    // Why: 프로세스 유형별 목록에도 같은 앱 이름이 나와, 위 목록과 같은 일반 이름으로 바꾼다.
+    processGroups: snap.processGroups?.map((group) => ({
+      ...group,
+      items: group.items.map((item) => ({
+        ...item,
+        name: name(item.name),
+        launched: item.launched.map(name)
+      }))
+    }))
+  }
 }
 type CleanupResult = {
   total: number
@@ -155,39 +171,6 @@ let measureNow: (() => void) | null = null
 let measureWanted = false
 let shownAt = 0
 let hiddenByBlurAt = 0
-/** Runners paused from the panel, by name, with the Unix time they come back.
- *  Why: a paused runner has no process, so without this it would simply vanish from the list. */
-const paused = new Map<string, number>(Object.entries(readSettings().pausedRunners ?? {}))
-
-/** Keeps `paused` in settings, dropping pauses whose hour is over. */
-function savePaused(): void {
-  const now = Date.now() / 1000
-  for (const [name, until] of paused) {
-    if (until <= now) {
-      paused.delete(name)
-    }
-  }
-  if (
-    JSON.stringify(readSettings().pausedRunners ?? {}) !==
-    JSON.stringify(Object.fromEntries(paused))
-  ) {
-    writeSettings({ pausedRunners: Object.fromEntries(paused) })
-  }
-}
-
-async function pauseRunner(name: string): Promise<number> {
-  const until = Number(await sampler!.pauseRunner(name))
-  paused.set(name, until)
-  savePaused()
-  return until
-}
-
-async function resumeRunner(name: string): Promise<void> {
-  await sampler!.resumeRunner(name)
-  paused.delete(name)
-  savePaused()
-}
-
 /** When each reason was last read as slow, and since when it has stayed slow (allowing the short gaps above). */
 const slow = {
   lastAt: new Map<Reason, number>(),
@@ -312,9 +295,28 @@ function showWithoutFocus(): void {
   panel.showInactive()
 }
 
+let accountMenuOpen = false
+
+function showAccountMenu(open: boolean) {
+  if (!panel) {
+    return null
+  }
+  accountMenuOpen = open
+  if (TRANSLUCENT && process.platform === 'darwin') {
+    panel.setVibrancy(open ? null : 'menu')
+  } else if (TRANSLUCENT && process.platform === 'win32') {
+    panel.setBackgroundMaterial(open ? 'none' : 'acrylic')
+  }
+  panel.setHasShadow(!open)
+  return placeUnderTray(panel, tray, open)
+}
+
 function hidePanel(): void {
   panel?.hide()
   panel?.setFocusable(true)
+  if (accountMenuOpen) {
+    showAccountMenu(false)
+  }
 }
 
 function togglePanel(): void {
@@ -407,7 +409,7 @@ function refreshLinuxMenu(): void {
   tray.setContextMenu(menu)
 }
 
-/** The reading the panel gets: the newest one plus what only the app knows (paused runners). */
+/** The reading the panel gets: the newest one plus the suggestions. */
 function panelSnapshot(): PanelSnapshot | null {
   const base = DEMO ? latestDemo : latest
   if (!base) {
@@ -415,7 +417,6 @@ function panelSnapshot(): PanelSnapshot | null {
   }
   const snap: PanelSnapshot = {
     ...held(base),
-    runners: base.runners.map((r) => ({ ...r })),
     suggestions: suggestions(
       base,
       DEMO ? JSON.parse(native.demoCleanup() ?? 'null') : latestCleanup,
@@ -424,15 +425,6 @@ function panelSnapshot(): PanelSnapshot | null {
     // Why: an older native module's demo reading keeps the real system name; screenshots show the made-up one.
     ...(DEMO ? { os: DEMO_OS } : {})
   }
-  for (const [name, until] of paused) {
-    const runner = snap.runners.find((r) => r.name === name)
-    if (runner) {
-      runner.pausedUntil = until
-    } else {
-      snap.runners.push({ name, busy: false, pausedUntil: until })
-    }
-  }
-  snap.runners.sort((a, b) => a.name.localeCompare(b.name))
   return snap
 }
 
@@ -449,10 +441,6 @@ async function sampleLoop(): Promise<void> {
       const { held: slowNow, level } = heldNow
       noteFrontApp()
       noteCpu(snap)
-      // Why: the phones and the other computers read `paused` too, not only the panel when it opens.
-      if ([...paused.values()].some((until) => until <= Date.now() / 1000)) {
-        savePaused()
-      }
       notifyIfSlow(snap, slowNow, suggestions(snap, latestCleanup))
       latest = snap
       if (DEMO) {
@@ -498,9 +486,84 @@ async function cleanupLoop(): Promise<void> {
       const json = await native.cleanupMeasure(progress)
       native.cleanupSave(saved, json)
       latestCleanup = JSON.parse(json)
+      await autoEmpty()
     } catch (error) {
       console.error('cleanup:', error)
     }
+  }
+}
+
+/** Empties the kinds Monitor may empty without asking when the disk is nearly full, then shows one notice with what
+ *  went (user choices 1B · 3B · 4B, 2026-12-24: nobody pressed the suggestion, so a Mac filled to 93%). Trash,
+ *  wallpapers, virtual machines and AI models are never emptied this way. */
+async function autoEmpty(): Promise<void> {
+  if (DEMO || !latest || !latestCleanup || diskPercent(latest) < CLEANUP_FULL_DISK_PERCENT) {
+    return
+  }
+  const last = readSettings().autoEmptiedAt ?? 0
+  if (Date.now() - last < AUTO_EMPTY_EVERY_MS) {
+    return
+  }
+  writeSettings({ autoEmptiedAt: Date.now() })
+  const freed: { kind: string; bytes: number }[] = []
+  for (const kind of native.cleanupAutoKinds()) {
+    if (!latestCleanup?.kinds?.some((item) => item.kind === kind && item.bytes > 0)) {
+      continue
+    }
+    try {
+      const done = JSON.parse(await native.cleanupEmptyAuto(kind)) as Emptied
+      takeOffShown(kind, done.freed)
+      if (done.freed > 0) {
+        freed.push({ kind, bytes: done.freed })
+      }
+    } catch (error) {
+      console.error('auto empty:', kind, error)
+    }
+  }
+  // Why: caches used within a week stay above, and the download caches of pnpm, uv, Yarn and npm are used every day, so
+  // the disk went down only 1 to 2% (user choice 1B, 2026-12-27). The native side runs each tool's own clean-up command
+  // only while the disk is still at least 90% full.
+  const tools: { kind: string; bytes: number }[] = []
+  try {
+    for (const part of JSON.parse(await native.cleanupPruneTools()) as {
+      tool: string
+      bytes: number
+    }[]) {
+      tools.push({ kind: part.tool, bytes: part.bytes })
+    }
+  } catch (error) {
+    console.error('auto empty: tools', error)
+  }
+  if (freed.length === 0 && tools.length === 0) {
+    return
+  }
+  const gb = (bytes: number) => `${(bytes / 1024 ** 3).toFixed(1)} GB`
+  const parts = [
+    ...freed.map((part) => ({ label: t(`disk.${part.kind}`), bytes: part.bytes })),
+    // Why the tool's own name: pnpm, uv, Yarn and npm read the same in every language.
+    ...tools.map((part) => ({ label: part.kind, bytes: part.bytes }))
+  ]
+  const notice = new Notification({
+    title: t('autoEmpty.title', { size: gb(parts.reduce((sum, part) => sum + part.bytes, 0)) }),
+    body: parts.map((part) => `${part.label} ${gb(part.bytes)}`).join(', ')
+  })
+  notice.on('click', () => {
+    if (!panel?.isVisible()) {
+      togglePanel()
+    }
+  })
+  notice.show()
+  measureNow?.()
+}
+
+/** Takes freed bytes off the shown numbers, since the next measurement takes minutes. */
+function takeOffShown(kind: string, freed: number): void {
+  latestCleanup = latestCleanup && {
+    ...latestCleanup,
+    total: Math.max(0, latestCleanup.total - freed),
+    kinds: latestCleanup.kinds?.map((item) =>
+      item.kind === kind ? { ...item, bytes: Math.max(0, item.bytes - freed) } : item
+    )
   }
 }
 
@@ -556,14 +619,7 @@ async function emptyKind(kind: string): Promise<Emptied> {
     throw new Error('nothing to empty')
   }
   const done = JSON.parse(await native.cleanupEmpty(kind)) as Emptied
-  // Why: the next measurement takes minutes, so the freed bytes come off the shown numbers right away.
-  latestCleanup = latestCleanup && {
-    ...latestCleanup,
-    total: Math.max(0, latestCleanup.total - done.freed),
-    kinds: latestCleanup.kinds?.map((item) =>
-      item.kind === kind ? { ...item, bytes: Math.max(0, item.bytes - done.freed) } : item
-    )
-  }
+  takeOffShown(kind, done.freed)
   measureNow?.()
   return done
 }
@@ -574,7 +630,6 @@ function usage(from: Snapshot | null = latest, cleanup = latestCleanup): Usage |
     return null
   }
   const snap = held(from) as Snapshot & { level: Level; os?: string; claudeSessions?: unknown[] }
-  const running = snap.runners.filter((r) => !paused.has(r.name) && !r.off)
   return {
     host: snap.host,
     os: DEMO ? DEMO_OS : (snap.os ?? ''),
@@ -591,8 +646,10 @@ function usage(from: Snapshot | null = latest, cleanup = latestCleanup): Usage |
     level: snap.level,
     topMemory: topApps(snap.topMemory),
     claudeSessions: snap.claudeSessions?.length ?? 0,
-    runnersBusy: running.filter((r) => r.busy).length,
-    runnersIdle: running.filter((r) => !r.busy).length,
+    // Why: Monitor no longer shows GitHub runners (2026-12-02 2B), but older Monitors and phone apps still read these two
+    // numbers; zero reads there as a computer without runners instead of an empty value.
+    runnersBusy: 0,
+    runnersIdle: 0,
     cleanable: cleanup?.total ?? null
   }
 }
@@ -604,7 +661,7 @@ async function computerName(): Promise<string> {
 }
 
 /** What the phone app shows for this computer: the same numbers as the Computers tab, plus what can be
- *  emptied by kind and the runners by name, so the phone can offer those commands. */
+ *  emptied by kind, so the phone can offer those commands. */
 function phoneState(from: Snapshot | null = latest, cleanup = latestCleanup): unknown {
   const mine = usage(from, cleanup)
   if (!mine || !from) {
@@ -623,13 +680,7 @@ function phoneState(from: Snapshot | null = latest, cleanup = latestCleanup): un
     suggestions: suggestions(from, cleanup).map((s) =>
       s.action === 'quit' ? { ...s, folder: undefined } : s
     ),
-    cleanupKinds: cleanup?.kinds ?? [],
-    runners: from.runners.map((r) => ({
-      name: r.name,
-      busy: r.busy,
-      off: r.off ?? false,
-      pausedUntil: paused.get(r.name) ?? null
-    }))
+    cleanupKinds: cleanup?.kinds ?? []
   }
 }
 
@@ -642,31 +693,31 @@ async function quitApp(name: string): Promise<QuitReport> {
 const phoneCommands: Record<string, relay.Handler> = {
   'usage.get': async () => phoneState(),
   'app.quit': async (args) => quitApp(String(args.name ?? '')),
-  'cleanup.empty': async (args) => emptyKind(String(args.kind ?? '')),
-  'runner.pause': async (args) => ({ until: await pauseRunner(String(args.name ?? '')) }),
-  'runner.resume': async (args) => {
-    await resumeRunner(String(args.name ?? ''))
-    return {}
-  }
+  'cleanup.empty': async (args) => emptyKind(String(args.kind ?? ''))
 }
 
-const COMPUTER_COMMANDS = new Set(['app.quit', 'cleanup.empty', 'runner.pause', 'runner.resume'])
+const COMPUTER_COMMANDS = new Set(['app.quit', 'cleanup.empty'])
 /** How long the other computer has to say it took a command; the kit then waits on for the result. */
 /** 공통 로그인 창이 원인별로 보여 주는 오류 코드(kit runners-account.tsx 의 SignInProblem). */
 const SIGN_IN_PROBLEMS = ['bad', 'none', 'format', 'exists', 'code', 'many']
 const COMMAND_ANSWER_MS = 20 * 1000
 
+let shotAccount: 'signed-in' | 'signed-out' | null = null
+
 /** What the panel's account line and Settings show. */
 function accountState(status: AccountState['status']): AccountState {
   // Why: 스토어 사진처럼 로그인한 모습이 필요한 시험 촬영은 진짜 계정 없이 예시 주소로 로그인된 것처럼 그린다.
-  if (testShots?.account === 'signed-in') {
-    return { email: 'name@example.com', nickname: 'name', custom: false, status: 'connected' }
+  if (testShots) {
+    return (shotAccount ?? testShots.account) === 'signed-in'
+      ? { email: 'name@example.com', nickname: 'name', custom: false, status: 'connected' }
+      : { email: null, nickname: null, custom: false, status: 'signedOut' }
   }
   return {
     email: account.current(),
     nickname: account.nickname(),
     custom: account.customNickname(),
-    status
+    status,
+    sharedLogin: account.sharedLogin()
   }
 }
 
@@ -711,12 +762,6 @@ function registerIpc(): void {
   })
   ipcMain.handle('monitor:emptyCleanup', (_event, kind: string) => {
     return emptyCleanup(String(kind))
-  })
-  ipcMain.handle('monitor:pauseRunner', async (_event, name: string) => {
-    await pauseRunner(String(name))
-  })
-  ipcMain.handle('monitor:resumeRunner', (_event, name: string) => {
-    return resumeRunner(String(name))
   })
   // Why: demo names follow the page's language (`?lang=` in screenshot runs), not the app's. Signed out, the demo
   // shows no other computers either, as a real signed-out Monitor does (peerList is empty then).
@@ -764,6 +809,13 @@ function registerIpc(): void {
   ipcMain.handle('monitor:openComputers', (_event, signIn: unknown) =>
     openComputers(signIn === true)
   )
+  ipcMain.handle('monitor:openAccountSettings', () => openSettings('account'))
+  ipcMain.handle('monitor:accountMenu', (event, open: unknown) => {
+    if (BrowserWindow.fromWebContents(event.sender) !== panel) {
+      return null
+    }
+    return showAccountMenu(open === true && !!accountState(relay.currentStatus()).email)
+  })
   ipcMain.handle('monitor:translucent', () => TRANSLUCENT)
   ipcMain.handle('monitor:version', () => (DEMO ? DEMO_VERSION : app.getVersion()))
   ipcMain.handle('monitor:menuState', () => menuState())
@@ -785,8 +837,12 @@ function registerIpc(): void {
     const [width] = window.getContentSize()
     window.setContentSize(width, Math.ceil(height))
     // Why: on Windows the panel hangs above the taskbar, so a taller panel must move up to stay attached.
-    if (window === panel && process.platform === 'win32' && panel.isVisible()) {
-      placeUnderTray(panel, tray)
+    if (
+      window === panel &&
+      (accountMenuOpen || process.platform === 'win32') &&
+      panel.isVisible()
+    ) {
+      placeUnderTray(panel, tray, accountMenuOpen)
     }
   })
   ipcMain.on('monitor:closeWindow', (event) => BrowserWindow.fromWebContents(event.sender)?.close())
@@ -1028,6 +1084,15 @@ async function testScenes(pass: TestShotPass): Promise<void> {
     )
     prompt?.close()
   }
+  // Why: a dev run (`pnpm dev`) serves the page from ELECTRON_RENDERER_URL and has no out/renderer, so loading the
+  // file there failed and stopped the whole shot run after the first sign-in shot (2026-12-19).
+  const loadShotPanel = (window: BrowserWindow, lang: string, account: string) => {
+    const query = { lang, accountShot: account }
+    const dev = process.env.ELECTRON_RENDERER_URL
+    return dev
+      ? window.loadURL(`${dev}?${new URLSearchParams(query)}#panel`)
+      : window.loadFile(join(app.getAppPath(), 'out/renderer/index.html'), { hash: 'panel', query })
+  }
   // 로그인 시트: 메뉴 막대 창의 계정 줄을 눌렀을 때처럼 모든 컴퓨터 창 위에 뜬다.
   if (pass.account === 'signed-in') {
     pass.note('로그인한 상태는 예시 주소(name@example.com)로 그린다. 로그인 시트도 그 위에 뜬다')
@@ -1041,6 +1106,46 @@ async function testScenes(pass: TestShotPass): Promise<void> {
     },
     4000
   )
+  if (pass.wants('account') && panel) {
+    try {
+      shotAccount = 'signed-out'
+      showAccountMenu(false)
+      await loadShotPanel(panel, pass.lang, shotAccount)
+      await pass.wait(500)
+      await pass.shot(panel, 'account', '계정-로그인-전')
+      shotAccount = 'signed-in'
+      await loadShotPanel(panel, pass.lang, shotAccount)
+      let opened = false
+      for (let attempt = 0; attempt < 20 && !opened; attempt++) {
+        await pass.wait(150)
+        opened = await click(
+          panel,
+          `document.querySelector('.rm-account-trigger[aria-haspopup="menu"]')`
+        )
+      }
+      let fits = false
+      for (let attempt = 0; attempt < 20 && !fits; attempt++) {
+        await pass.wait(150)
+        fits = (await panel.webContents.executeJavaScript(`(() => {
+          const menu = document.querySelector('.rm-account-submenu');
+          const bounds = menu?.getBoundingClientRect();
+          return !!bounds && bounds.left >= -1 && bounds.right <= innerWidth + 1;
+        })()`)) as boolean
+      }
+      if (opened && fits) {
+        await pass.shot(panel, 'account', '계정-옆-메뉴')
+      } else {
+        pass.fail(
+          'account',
+          '계정-옆-메뉴',
+          `계정 메뉴를 열지 못했거나 창 폭을 넘음 (열림 ${opened}, ${await panel.webContents.executeJavaScript(`JSON.stringify({ viewport: innerWidth, menu: document.querySelector('.rm-account-submenu')?.getBoundingClientRect(), account: document.querySelector('.rm-account-trigger')?.getAttribute('aria-expanded') })`)})`
+        )
+      }
+    } finally {
+      showAccountMenu(false)
+      shotAccount = null
+    }
+  }
 }
 
 /** Puts the tray icon up or takes it down, as Settings' "Show in menu bar" says. Left and right click both open the
@@ -1080,6 +1185,7 @@ function openedAgain(): void {
 }
 
 function start(): void {
+  forgetOldSettings()
   // Why: Monitor lives in the tray only, so it should not take a Dock slot on macOS.
   app.dock?.hide()
   // Why: Monitor's pages never need the camera, microphone, location or any other web permission, so every request

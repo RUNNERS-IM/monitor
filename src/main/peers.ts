@@ -1,7 +1,7 @@
 // The account's other computers: every Monitor signed in to the same RUNNERS account, found and asked through the
 // system server's relay instead of the Tailscale network (shared decision 2026-11-05 "네 앱 계정 · 연결 통일" 1A, which
-// replaced 2026-11-02's Tailscale-only way). The Computers tab in Settings also quits apps, empties folders and pauses
-// runners on them with the phones' commands, after asking in its own window (decision 2026-11-07 1A, 3B).
+// replaced 2026-11-02's Tailscale-only way). The Computers tab in Settings also quits apps and empties folders
+// on them with the phones' commands, after asking in its own window (decision 2026-11-07 1A, 3B).
 // Commands for numbers come back at once; the others first hear 「받음」 and then wait for the result (kit relay-core).
 import * as relay from './relay'
 import { demoAppName, demoComputerName } from './demo-names'
@@ -41,14 +41,14 @@ export type Usage = {
     sessions?: number | null
   }[]
   claudeSessions: number
-  runnersBusy: number
-  runnersIdle: number
+  /** 옛 판 Monitor · 휴대폰 앱이 읽는 GitHub 러너 수. 2.6.1206 뒤로는 늘 0 이고 화면에 쓰지 않는다. */
+  runnersBusy?: number
+  runnersIdle?: number
   /** Bytes of caches and build folders that could be emptied; null while the first measurement runs. */
   cleanable: number | null
   /** Set by a Monitor that takes commands from other computers; an older one only answers the numbers. */
   hostCommands?: boolean
   cleanupKinds?: { kind: string; bytes: number }[]
-  runners?: { name: string; busy: boolean; off: boolean; pausedUntil: number | null }[]
   /** What that computer's own panel suggests now, without folder paths. */
   suggestions?: unknown[]
 }
@@ -173,8 +173,7 @@ export function demoPeers(lang: string): Peer[] {
     disk: number,
     slow: boolean,
     apps: [string, number][],
-    claude: number,
-    busy: number
+    claude: number
   ): Peer => ({
     deviceId: name,
     name,
@@ -194,8 +193,6 @@ export function demoPeers(lang: string): Peer[] {
       slowCpu: false,
       topMemory: apps.map(([app, size]) => ({ name: demoAppName(app, lang), memory: size * gb })),
       claudeSessions: claude,
-      runnersBusy: busy,
-      runnersIdle: 1 - busy,
       cleanable: 38.4 * gb
     }
   })
@@ -214,8 +211,7 @@ export function demoPeers(lang: string): Peer[] {
         ['Simulator', 4.1],
         ['Google Chrome', 2.6]
       ],
-      3,
-      1
+      3
     ),
     make(
       office[0],
@@ -228,8 +224,7 @@ export function demoPeers(lang: string): Peer[] {
         ['Google Chrome', 2.1],
         ['Slack', 0.9]
       ],
-      1,
-      0
+      1
     ),
     make(
       office[3],
@@ -242,8 +237,7 @@ export function demoPeers(lang: string): Peer[] {
         ['node', 1.8],
         ['Terminal', 0.4]
       ],
-      2,
-      0
+      2
     ),
     make(
       office[2],
@@ -256,7 +250,6 @@ export function demoPeers(lang: string): Peer[] {
         ['Keynote', 0.8],
         ['Safari', 0.7]
       ],
-      0,
       0
     ),
     {

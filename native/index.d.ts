@@ -19,10 +19,6 @@ export declare class Sampler {
    * JSON of `actions::QuitReport` once it has ended or after a few seconds. Never force-kills.
    */
   quitApp(name: string): Promise<string>
-  /** Stops the runner named `name` for an hour; resolves to the Unix time it comes back, as text. */
-  pauseRunner(name: string): Promise<string>
-  /** Starts the paused runner named `name` (its folder under `~/actions-runners`) right away. */
-  resumeRunner(name: string): Promise<string>
 }
 
 /** Bar height on the 24 grid for a usage fraction (0 – 1). */
@@ -43,6 +39,19 @@ export declare function canLabel(): boolean
  */
 export declare function cleanupEmpty(kind: string): Promise<string>
 
+/**
+ * What Monitor empties by itself when the disk is nearly full: one kind of `cleanup::AUTO_KINDS`, keeping build and
+ * package folders of projects opened within a month and simulators used within a month. Resolves like `cleanup_empty`.
+ */
+export declare function cleanupEmptyAuto(kind: string): Promise<string>
+
+/**
+ * After emptying by itself, while the disk stays at least `prune::FULL_PERCENT` full: runs pnpm, uv, Yarn and npm's
+ * own clean-up commands and resolves with `[{tool, bytes}]` for the tools that freed space. Background priority, like
+ * `cleanup_empty_auto`.
+ */
+export declare function cleanupPruneTools(): Promise<string>
+
 /** The last cleanup result saved in `path`, as JSON, or null when there is none. */
 export declare function cleanupLoad(path: string): string | null
 
@@ -54,6 +63,9 @@ export declare function cleanupLoad(path: string): string | null
 export declare function cleanupMeasure(progressPath?: string | undefined | null): Promise<string>
 
 export declare function cleanupSave(path: string, json: string): void
+
+/** The kinds Monitor empties by itself, in the order it empties them. */
+export declare function cleanupAutoKinds(): Array<string>
 
 /** Called when Monitor quits: the folder walk stops at its next entry and `cleanup_measure` rejects within a second. */
 export declare function cleanupStop(): void

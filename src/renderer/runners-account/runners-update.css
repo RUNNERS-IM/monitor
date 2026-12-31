@@ -145,3 +145,11 @@
   color: var(--rw-text-secondary);
   font-variant-numeric: tabular-nums;
 }
+
+/* 일본어 · 중국어는 띄어쓰기가 없어 keep-all 이면 띄어쓰기에서만 줄이 바뀌고(「同じ RUNNERS / アカウント」),
+   「。」가 줄 머리에 혼자 남는다. 글자마다 줄을 바꾸되 문장부호 규칙은 지킨다(Remotrol 검수 2026-12-05). */
+:root:lang(ja) .update,
+:root:lang(zh) .update {
+  word-break: normal;
+  line-break: strict;
+}
