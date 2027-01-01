@@ -67,6 +67,33 @@ def file_path(files, path)
   name
 end
 
+# 미공개 판: 그 판의 태그가 없고, 공개 업데이트 목록도 그 판을 가리키지 않는 판(사용자 답 2A, 2026-12-31).
+# 출시가 중간에 멈춰 판 폴더에 파일만 남은 경우, 다시 돌릴 때 서명 파일처럼 만들 때마다 바뀌는 파일을 덮어쓸 수 있게 한다.
+# 손님이 받은 적이 있을 수 있는 판(태그 또는 목록이 있음)은 지금처럼 덮어쓰지 않고 멈춘다.
+def unreleased?(origin, manifests, version)
+  repository = ENV.fetch('GITHUB_REPOSITORY', '')
+  abort '태그를 확인할 저장소 이름(GITHUB_REPOSITORY)이 없습니다.' if repository.empty?
+  refs, status = Open3.capture2('gh', 'api', "repos/#{repository}/git/matching-refs/tags/v#{version}",
+                                '--jq', '.[].ref')
+  abort '태그를 확인하지 못했습니다.' unless status.success?
+  return false if refs.split("\n").include?("refs/tags/v#{version}")
+
+  manifests.none? do |manifest|
+    body, code = Open3.capture2('curl', '--silent', '--show-error', '--retry', '3', '--write-out', '\n%{http_code}',
+                                "#{origin}/#{manifest}")
+    http = body.lines.last.to_s.strip
+    abort "공개 목록을 확인하지 못했습니다: #{manifest}" unless code.success? && %w[200 403 404].include?(http)
+    next false unless http == '200'
+
+    text = body.lines[0...-1].join
+    if manifest == 'appcast.xml'
+      text.include?("/#{version}/")
+    else
+      YAML.safe_load(text, permitted_classes: [Time, Date]).to_h['version'].to_s == version
+    end
+  end
+end
+
 aliases.each do |name, versioned|
   original = File.join(source, file_path(artifacts, versioned))
   fixed = File.join(source, name)
@@ -110,6 +137,7 @@ Dir.mktmpdir('runners-downloads-') do |stage|
     File.write(output, YAML.dump(info))
   end
 
+  unreleased_cache = nil
   artifacts.each do |name|
     artifact = File.join(source, name)
     key = "#{app}/#{version}/#{name}"
@@ -120,8 +148,18 @@ Dir.mktmpdir('runners-downloads-') do |stage|
     next if uploaded
 
     stored, status = Open3.capture2('aws', 's3api', 'head-object', '--bucket', bucket, '--key', key,
-                                    '--checksum-mode', 'ENABLED', '--query', 'ChecksumSHA256', '--output', 'text')
-    abort "기존 판별 파일의 내용이 다릅니다: #{name}" unless status.success? && stored.strip == checksum
+                                    '--checksum-mode', 'ENABLED', '--query', '[ChecksumSHA256,ETag]', '--output', 'text')
+    abort "기존 판별 파일을 읽지 못했습니다: #{name}" unless status.success?
+    stored_checksum, etag = stored.split("\t").map(&:strip)
+    next if stored_checksum == checksum
+
+    unreleased_cache = unreleased?(origin, manifests, version) if unreleased_cache.nil?
+    abort "기존 판별 파일의 내용이 다릅니다(공개된 판이라 덮어쓰지 않음): #{name}" unless unreleased_cache
+    # 읽은 그 파일일 때만 바꾼다(--if-match). 그 사이 누가 바꿨으면 실패한다.
+    run('aws', 's3api', 'put-object', '--bucket', bucket, '--key', key, '--body', artifact,
+        '--if-match', etag, '--checksum-sha256', checksum,
+        '--cache-control', 'public, max-age=31536000, immutable', out: File::NULL)
+    warn "::warning::미공개 판이라 판 폴더 파일을 덮어썼습니다: #{name}"
   end
 
   downloaded = File.join(stage, 'downloaded')
