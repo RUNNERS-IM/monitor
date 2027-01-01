@@ -154,7 +154,6 @@
   "computers.seen": "Alle {{time}}",
   "computers.quitNoteRemote": "Quella finestra compare sullo schermo di quel computer. Se non c’è nessuno, l’app potrebbe restare aperta.",
   "computers.oldMonitor": "Il Monitor di questo computer è una versione precedente, quindi non può essere ripulito da qui. Aggiorna Monitor su quel computer e i pulsanti compariranno.",
-  "computers.noQuit": "{{names}} non si può chiudere da qui. Terminali ed editor chiuderebbero le loro sessioni, e un node che non è un server di sviluppo può essere uno strumento di IA o una build.",
   "computers.free": "libero",
   "computers.noneRunning": "Monitor non è attivo su nessuno",
   "account.status.connecting": "Connessione…",

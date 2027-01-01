@@ -154,7 +154,6 @@
   "computers.seen": "Stand {{time}}",
   "computers.quitNoteRemote": "Diese Abfrage erscheint auf dem Bildschirm jenes Computers. Ist niemand dort, bleibt die App möglicherweise geöffnet.",
   "computers.oldMonitor": "Monitor auf diesem Computer ist eine ältere Version und kann von hier aus nicht aufgeräumt werden. Aktualisieren Sie Monitor auf jenem Computer, dann erscheinen die Tasten.",
-  "computers.noQuit": "{{names}} lässt sich hier nicht beenden. Terminals und Editoren würden ihre Sitzungen beenden, und node, das kein Entwicklungsserver ist, kann ein KI-Werkzeug oder ein Build sein.",
   "computers.free": "frei",
   "computers.noneRunning": "Nirgends läuft Monitor",
   "account.status.connecting": "Verbinden…",

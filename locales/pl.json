@@ -153,7 +153,6 @@
   "computers.seen": "Stan na {{time}}",
   "computers.quitNoteRemote": "To okno pojawi się na ekranie tamtego komputera. Jeśli nikogo przy nim nie ma, aplikacja może pozostać otwarta.",
   "computers.oldMonitor": "Monitor na tym komputerze to starsza wersja, więc nie można go stąd uporządkować. Zaktualizuj Monitor na tamtym komputerze, a przyciski się pojawią.",
-  "computers.noQuit": "{{names}} nie da się stąd zamknąć. Terminale i edytory zakończyłyby swoje sesje, a node, który nie jest serwerem deweloperskim, może być narzędziem AI lub kompilacją.",
   "computers.free": "wolne",
   "computers.noneRunning": "Monitor nie działa nigdzie",
   "account.status.connecting": "Łączenie…",

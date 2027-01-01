@@ -260,11 +260,6 @@
   font-style: normal;
   font-weight: 600;
 }
-.c-why {
-  margin-top: 4px;
-  color: var(--rw-text-secondary);
-  font-size: var(--rw-font-small);
-}
 .c-old,
 .c-outcome {
   margin-bottom: 10px;
