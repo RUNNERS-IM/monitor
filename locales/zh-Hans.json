@@ -150,7 +150,6 @@
   "computers.seen": "截至 {{time}}",
   "computers.quitNoteRemote": "该窗口会出现在那台电脑的屏幕上。如果没人在，应用可能会一直开着。",
   "computers.oldMonitor": "这台电脑上的 Monitor 是旧版本，无法在这里清理。在那台电脑上更新 Monitor 后就会出现按钮。",
-  "computers.noQuit": "{{names}} 不能在这里退出。终端和编辑器会连同会话一起结束，不是开发服务器的 node 可能是 AI 工具或构建。",
   "computers.free": "可用",
   "computers.noneRunning": "都没有运行 Monitor",
   "account.status.connecting": "正在连接…",

@@ -152,7 +152,6 @@
   "computers.seen": "As of {{time}}",
   "computers.quitNoteRemote": "That window appears on that computer's screen. If nobody is there, the app may stay open.",
   "computers.oldMonitor": "This computer's Monitor is an older version, so it can't be cleaned up from here. Update Monitor on that computer and the buttons will appear.",
-  "computers.noQuit": "{{names}} can't be quit from here. Terminals and editors would end their sessions, and node that isn't a dev server may be an AI tool or a build.",
   "computers.free": "free",
   "computers.noneRunning": "None running Monitor",
   "account.status.connecting": "Connecting…",

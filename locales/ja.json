@@ -150,7 +150,6 @@
   "computers.seen": "{{time}} 時点",
   "computers.quitNoteRemote": "その確認はそのコンピュータの画面に出ます。誰もいなければアプリは開いたままになることがあります。",
   "computers.oldMonitor": "このコンピュータの Monitor は古い版なので、ここからは整理できません。そのコンピュータで Monitor をアップデートするとボタンが表示されます。",
-  "computers.noQuit": "{{names}} はここでは終了しません。ターミナルやエディタはセッションも終わり、開発サーバー以外の node は AI のツールやビルドの可能性があります。",
   "computers.free": "空き",
   "computers.noneRunning": "Monitor が動いている機器なし",
   "account.status.connecting": "接続中…",

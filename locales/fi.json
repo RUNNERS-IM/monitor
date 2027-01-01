@@ -154,7 +154,6 @@
   "computers.seen": "Klo {{time}}",
   "computers.quitNoteRemote": "Se ikkuna tulee sen tietokoneen näytölle. Jos siellä ei ole ketään, appi voi jäädä auki.",
   "computers.oldMonitor": "Tämän tietokoneen Monitor on vanha versio, joten sitä ei voi siivota täältä. Päivitä Monitor siinä tietokoneessa, niin painikkeet tulevat näkyviin.",
-  "computers.noQuit": "{{names}} ei voi lopettaa täältä. Päätteet ja editorit lopettaisivat istuntonsa, ja node, joka ei ole kehityspalvelin, voi olla AI-työkalu tai koontiversio.",
   "computers.free": "vapaana",
   "computers.noneRunning": "Monitor ei käynnissä missään",
   "account.status.connecting": "Yhdistetään…",

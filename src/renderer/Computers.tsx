@@ -310,7 +310,6 @@ function Detail({
   const remote = !card.self
   const busy = (action: Action) => running.has(`${card.deviceId}:${action.key}`)
   // Why: terminals, editors and node that is not a known dev server are never offered, as in the panel (5A).
-  const noQuit = u.topMemory.filter((app) => !app.quit)
   const kinds = (u.cleanupKinds ?? []).filter((part) => part.bytes > 0)
   const suggested = u.suggestions ?? []
   return (
@@ -359,11 +358,6 @@ function Detail({
               </div>
             )
           })}
-          {can && noQuit.length > 0 && (
-            <div className="c-why">
-              {t('computers.noQuit', { names: noQuit.map(appName).join(', ') })}
-            </div>
-          )}
         </div>
         <div>
           <div className="c-sec">&nbsp;</div>

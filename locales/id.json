@@ -150,7 +150,6 @@
   "computers.seen": "Per {{time}}",
   "computers.quitNoteRemote": "Jendela itu muncul di layar komputer tersebut. Jika tidak ada orang, aplikasi mungkin tetap terbuka.",
   "computers.oldMonitor": "Monitor di komputer ini versi lama, jadi tidak bisa dirapikan dari sini. Perbarui Monitor di komputer itu dan tombolnya akan muncul.",
-  "computers.noQuit": "{{names}} tidak bisa ditutup dari sini. Terminal dan editor akan ikut mengakhiri sesinya, dan node yang bukan server pengembangan bisa jadi alat AI atau build.",
   "computers.free": "kosong",
   "computers.noneRunning": "Tidak ada yang menjalankan Monitor",
   "account.status.connecting": "Menghubungkan…",
