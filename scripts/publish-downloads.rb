@@ -162,13 +162,28 @@ Dir.mktmpdir('runners-downloads-') do |stage|
     warn "::warning::미공개 판이라 판 폴더 파일을 덮어썼습니다: #{name}"
   end
 
+  id = ENV.fetch('DOWNLOAD_CF_ID', '')
+  unless id.empty?
+    # 판 폴더는 캐시를 1년 둔다. 지우고 다시 올린 판이면 옛 파일이 캐시에 남아 아래 확인이 틀린다
+    # (2.6.123103 서명 파일, 2027-01-01). 확인 전에 그 판 폴더만 비운다. 출시 역할은 비우기 상태를 읽을 수 없어
+    # 아래 확인이 다를 때 30초씩 10번까지 다시 받는다.
+    run('aws', 'cloudfront', 'create-invalidation', '--distribution-id', id,
+        '--paths', "/#{app}/#{version}/*", out: File::NULL)
+  end
+
   downloaded = File.join(stage, 'downloaded')
   artifacts.each do |name|
     artifact = File.join(source, name)
-    run('curl', '--fail', '--silent', '--show-error', '--retry', '3', '--output', downloaded,
-        "#{origin}/#{version}/#{name}")
-    abort "공개 주소의 파일이 다릅니다: #{name}" unless File.size(downloaded) == File.size(artifact) &&
-                                                       Digest::SHA512.file(downloaded) == Digest::SHA512.file(artifact)
+    same = false
+    11.times do |attempt|
+      sleep 30 if attempt.positive?
+      run('curl', '--fail', '--silent', '--show-error', '--retry', '3', '--output', downloaded,
+          "#{origin}/#{version}/#{name}")
+      same = File.size(downloaded) == File.size(artifact) &&
+             Digest::SHA512.file(downloaded) == Digest::SHA512.file(artifact)
+      break if same || id.empty?
+    end
+    abort "공개 주소의 파일이 다릅니다: #{name}" unless same
   end
 
   aliases.each_key do |name|
@@ -181,7 +196,6 @@ Dir.mktmpdir('runners-downloads-') do |stage|
         '--cache-control', 'no-cache', '--only-show-errors')
   end
 
-  id = ENV.fetch('DOWNLOAD_CF_ID', '')
   if id.empty?
     warn '::warning::CloudFront 배포 번호가 없어 업데이트 목록과 고정 이름의 캐시 무효화만 건너뜁니다.'
   else
