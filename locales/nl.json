@@ -153,7 +153,6 @@
   "computers.seen": "Om {{time}}",
   "computers.quitNoteRemote": "Dat venster verschijnt op het scherm van die computer. Is daar niemand, dan blijft de app misschien open.",
   "computers.oldMonitor": "Monitor op deze computer is een oudere versie en kan van hieruit niet worden opgeruimd. Werk Monitor op die computer bij en de knoppen verschijnen.",
-  "computers.noQuit": "{{names}} kan hier niet worden gestopt. Terminals en editors zouden hun sessies beëindigen, en node die geen ontwikkelserver is kan een AI-hulpmiddel of een build zijn.",
   "computers.free": "vrij",
   "computers.noneRunning": "Nergens draait Monitor",
   "account.status.connecting": "Verbinden…",

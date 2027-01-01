@@ -154,7 +154,6 @@
   "computers.seen": "À {{time}}",
   "computers.quitNoteRemote": "Cette fenêtre apparaît sur l’écran de cet ordinateur. S’il n’y a personne, l’app peut rester ouverte.",
   "computers.oldMonitor": "Monitor sur cet ordinateur est une ancienne version : impossible de le nettoyer d’ici. Mettez à jour Monitor sur cet ordinateur et les boutons apparaîtront.",
-  "computers.noQuit": "{{names}} ne peut pas être quitté d’ici. Les terminaux et éditeurs fermeraient leurs sessions, et un node qui n’est pas un serveur de développement peut être un outil d'IA ou un build.",
   "computers.free": "libre",
   "computers.noneRunning": "Monitor ne tourne nulle part",
   "account.status.connecting": "Connexion…",

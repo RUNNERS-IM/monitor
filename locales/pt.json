@@ -153,7 +153,6 @@
   "computers.seen": "Às {{time}}",
   "computers.quitNoteRemote": "Essa janela aparece na tela daquele computador. Se não houver ninguém, o app pode continuar aberto.",
   "computers.oldMonitor": "O Monitor deste computador é uma versão antiga, então não dá para limpá-lo daqui. Atualize o Monitor naquele computador e os botões aparecerão.",
-  "computers.noQuit": "{{names}} não pode ser encerrado daqui. Terminais e editores encerrariam suas sessões, e um node que não é servidor de desenvolvimento pode ser uma ferramenta de IA ou um build.",
   "computers.free": "livre",
   "computers.noneRunning": "Nenhum com Monitor aberto",
   "account.status.connecting": "Conectando…",
