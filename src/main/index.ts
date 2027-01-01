@@ -54,7 +54,8 @@ import {
   updateOffer
 } from './windows'
 
-const ISSUES_URL = 'https://github.com/RUNNERS-IM/monitor/issues'
+// Why: 저장소를 비공개로 돌리면 GitHub 이슈 주소가 손님에게 404 가 된다(사용자 답 1B, 2027-01-01).
+const HELP_URL = 'https://runners.im/monitor'
 const REFRESH_MS = 3000
 // Why: measuring walks every cache folder on the disk; every 30 min it kept a slow Mac's disk busy almost all the time
 // (2026-11-04, m3-pro-1: the measuring thread in lstat for whole samples). Six hours is enough for numbers that change slowly.
@@ -382,7 +383,7 @@ function run(command: Command): void {
       break
     case 'help':
       hidePanel()
-      void shell.openExternal(ISSUES_URL)
+      void shell.openExternal(HELP_URL)
       break
     case 'quit':
       app.quit()
