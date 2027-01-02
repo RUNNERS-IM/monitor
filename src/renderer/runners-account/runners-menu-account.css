@@ -51,9 +51,8 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 0 12px 4px;
-  padding-block: 6px 10px;
-  border-bottom: 1px solid var(--r-border);
+  margin: 0 12px 8px;
+  padding-block: 6px;
 }
 
 .rm-account-identity .rm-account-avatar {
